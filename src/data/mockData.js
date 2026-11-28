@@ -17,12 +17,12 @@ export const SCHOOL_IDENTITY = {
 // MEMBERS (NIS → NTA, Regu → Sangga)
 // =====================================================================
 export const initialMembers = [
-  { id: 1, name: 'Alya Putri',      nta: '240101', className: 'XI RPL 1', gender: 'Perempuan', phone: '0812-1100-2233', team: 'Melati', status: 'Aktif' },
-  { id: 2, name: 'Rafi Pratama',    nta: '240102', className: 'XI RPL 1', gender: 'Laki-laki', phone: '0813-2200-3344', team: 'Garuda', status: 'Aktif' },
-  { id: 3, name: 'Nadia Safitri',   nta: '240103', className: 'X DKV 2',  gender: 'Perempuan', phone: '0812-3300-4455', team: 'Melati', status: 'Aktif' },
-  { id: 4, name: 'Fajar Ramadhan',  nta: '240104', className: 'X RPL 2',  gender: 'Laki-laki', phone: '0857-4400-5566', team: 'Elang',  status: 'Aktif' },
-  { id: 5, name: 'Dimas Saputra',   nta: '240105', className: 'XI TKJ 1', gender: 'Laki-laki', phone: '0819-5500-6677', team: 'Garuda', status: 'Aktif' },
-  { id: 6, name: 'Salsabila Nur',   nta: '240106', className: 'X DKV 1',  gender: 'Perempuan', phone: '0821-6600-7788', team: 'Melati', status: 'Aktif' },
+  { id: 1, name: 'Alya Putri',      nta: '240101', username: '240101', password: 'alyaputri240101', className: 'XI RPL 1', gender: 'Perempuan', phone: '0812-1100-2233', team: 'Melati', status: 'Aktif' },
+  { id: 2, name: 'Rafi Pratama',    nta: '240102', username: '240102', password: 'rafipratama240102', className: 'XI RPL 1', gender: 'Laki-laki', phone: '0813-2200-3344', team: 'Garuda', status: 'Aktif' },
+  { id: 3, name: 'Nadia Safitri',   nta: '240103', username: '240103', password: 'nadiasafitri240103', className: 'X DKV 2',  gender: 'Perempuan', phone: '0812-3300-4455', team: 'Melati', status: 'Aktif' },
+  { id: 4, name: 'Fajar Ramadhan',  nta: '240104', username: '240104', password: 'fajarramadhan240104', className: 'X RPL 2', gender: 'Laki-laki', phone: '0857-4400-5566', team: 'Elang',  status: 'Aktif' },
+  { id: 5, name: 'Dimas Saputra',   nta: '240105', username: '240105', password: 'dimassaputra240105', className: 'XI TKJ 1', gender: 'Laki-laki', phone: '0819-5500-6677', team: 'Garuda', status: 'Aktif' },
+  { id: 6, name: 'Salsabila Nur',   nta: '240106', username: '240106', password: 'salsabilanur240106', className: 'X DKV 1',  gender: 'Perempuan', phone: '0821-6600-7788', team: 'Melati', status: 'Aktif' },
 ];
 
 // =====================================================================

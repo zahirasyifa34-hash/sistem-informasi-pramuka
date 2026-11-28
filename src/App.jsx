@@ -96,6 +96,7 @@ const pageTitles = {
 };
 
 const todayLabel = 'Jumat, 9 Oktober 2026';
+const adminDemoAccount = { username: 'admin@pramuka.local', password: 'admin123' };
 
 // ─── TINY COMPONENTS ───────────────────────────────────────────────────────
 function Badge({ children, tone = 'gray' }) {
@@ -133,10 +134,11 @@ function Empty({ title, text }) {
 
 // ─── LOGIN PAGE ─────────────────────────────────────────────────────────────
 function Login({ onLogin }) {
-  const [email, setEmail] = useState('admin@pramuka.local');
+  const [loginId, setLoginId] = useState(adminDemoAccount.username);
   const [role, setRole] = useState('Admin');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
   return (
     <main className="login-page">
       <div className="login-art">
@@ -159,26 +161,39 @@ function Login({ onLogin }) {
         <div className="login-art-footer"><ShieldCheck size={15}/> Ruang digital kegiatan Pramuka</div>
       </div>
       <div className="login-form-wrap">
-        <form className="login-form" onSubmit={e=>{e.preventDefault();onLogin({email,role,name:role==='Anggota'?'Alya Putri':'Administrator'});}}>
+        <form className="login-form" onSubmit={e=>{
+          e.preventDefault();
+          setError('');
+          if (!onLogin({loginId:loginId.trim(),password,role})) setError('Username/NTA atau kata sandi tidak sesuai.');
+        }}>
           <span className="eyebrow">SELAMAT DATANG KEMBALI</span>
           <h2>Masuk ke akunmu</h2>
           <p className="muted">Gunakan akun demo untuk menjelajahi prototipe.</p>
-          <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
+          <label>{role==='Admin'?'Email Admin':'Username / NTA'}
+            <input value={loginId} onChange={e=>setLoginId(e.target.value)} type="text" autoComplete="username" placeholder={role==='Admin'?'admin@pramuka.local':'Masukkan username atau NTA'} required/>
+          </label>
           <label>Password
             <div className="password-input-wrap">
-              <input value={password} onChange={e=>setPassword(e.target.value)} type={showPassword?'text':'password'} placeholder="Masukkan password apa saja"/>
+              <input value={password} onChange={e=>setPassword(e.target.value)} type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Masukkan kata sandi" required/>
               <button type="button" className="password-toggle" aria-label={showPassword?'Sembunyikan kata sandi':'Lihat kata sandi'} aria-pressed={showPassword} onClick={()=>setShowPassword(value=>!value)}>
                 {showPassword?<EyeOff size={17}/>:<Eye size={17}/>}
               </button>
             </div>
           </label>
           <label>Masuk sebagai
-            <select value={role} onChange={e=>{setRole(e.target.value);setEmail(e.target.value==='Admin'?'admin@pramuka.local':'anggota@pramuka.local')}}>
+            <select value={role} onChange={e=>{
+              const nextRole=e.target.value;
+              setRole(nextRole);
+              setLoginId(nextRole==='Admin'?adminDemoAccount.username:'');
+              setPassword('');
+              setError('');
+            }}>
               <option>Admin</option><option>Anggota</option>
             </select>
           </label>
+          {error && <p className="login-error" role="alert">{error}</p>}
           <Button type="submit" icon={ArrowRight}>Masuk ke Dashboard</Button>
-          <div className="demo-note"><CircleAlert size={15}/><span>Mode demo UI. Data tidak tersimpan permanen.</span></div>
+          <div className="demo-note"><CircleAlert size={15}/><span>{role==='Admin'?'Demo Admin: admin@pramuka.local · admin123':'Gunakan username/NTA dan kata sandi yang diatur Admin.'} Data tidak tersimpan permanen.</span></div>
         </form>
       </div>
     </main>
@@ -210,28 +225,63 @@ function App() {
   const [toast, setToast]             = useState('');
   const [attendance, setAttendance]   = useState({1:'Hadir',2:'Hadir',3:'Izin',4:'Hadir',5:'Sakit',6:'Hadir'});
 
-  const [memberForm, setMemberForm]   = useState({name:'',nta:'',className:'',gender:'Laki-laki',phone:'',team:'Melati'});
+  const [memberForm, setMemberForm]   = useState({name:'',nta:'',username:'',password:'',className:'',gender:'Laki-laki',phone:'',team:'Melati'});
   const [scheduleForm, setScheduleForm] = useState({title:'',date:'2026-10-18',time:'15.30–17.00',location:'Lapangan Sekolah',material:''});
   const [announcementForm, setAnnouncementForm] = useState({title:'',category:'Informasi',date:'09 Okt 2026',text:''});
 
   const notify = msg => { setToast(msg); window.setTimeout(()=>setToast(''), 2600); };
   const visibleNav = navItems.filter(n=>user && n.roles.includes(user.role));
   const title = pageTitles[page] || pageTitles.dashboard;
-  const filteredMembers = useMemo(()=>members.filter(m=>`${m.name} ${m.nta} ${m.team} ${m.className}`.toLowerCase().includes(query.toLowerCase())),[members,query]);
+  const filteredMembers = useMemo(()=>members.filter(m=>`${m.name} ${m.nta} ${m.username} ${m.team} ${m.className}`.toLowerCase().includes(query.toLowerCase())),[members,query]);
   const avgAttendance = Math.round(Object.values(attendance).filter(v=>v==='Hadir').length / Math.max(Object.keys(attendance).length,1)*100);
   const go = id => { setPage(id);setMobileOpen(false);setQuery(''); };
 
-  if (!user) return <Login onLogin={setUser}/>;
+  const authenticate = ({loginId,password,role}) => {
+    if (role==='Admin') {
+      if (loginId.toLowerCase()!==adminDemoAccount.username || password!==adminDemoAccount.password) return false;
+      setUser({role:'Admin',name:'Administrator'});
+      return true;
+    }
+    const member=members.find(item=>
+      item.status==='Aktif' &&
+      (item.username.toLowerCase()===loginId.toLowerCase() || item.nta===loginId) &&
+      item.password===password
+    );
+    if (!member) return false;
+    setUser({role:'Anggota',name:member.name,memberId:member.id});
+    return true;
+  };
+  if (!user) return <Login onLogin={authenticate}/>;
+  const activeMember = user.role==='Anggota' ? members.find(member=>member.id===user.memberId) : null;
+  const visibleMembers = activeMember ? [activeMember] : members;
+  const visibleAttendance = activeMember ? {[activeMember.id]:attendance[activeMember.id]} : attendance;
+  const visibleAttendanceRate = Math.round(Object.values(visibleAttendance).filter(value=>value==='Hadir').length / Math.max(Object.keys(visibleAttendance).length,1)*100);
+  const visibleAssessments = activeMember ? assessments.filter(item=>item.nta===activeMember.nta) : assessments;
 
   // ── Member CRUD
   const openMember = (member=null) => {
-    setMemberForm(member ? {...member} : {name:'',nta:'',className:'',gender:'Laki-laki',phone:'',team:'Melati'});
+    setMemberForm(member ? {...member,password:''} : {name:'',nta:'',username:'',password:'',className:'',gender:'Laki-laki',phone:'',team:'Melati'});
     setModal({type:'member', item:member});
   };
   const saveMember = e => {
     e.preventDefault();
-    if(modal.item) setMembers(prev=>prev.map(m=>m.id===modal.item.id?{...memberForm,id:m.id,status:m.status||'Aktif'}:m));
-    else setMembers(prev=>[...prev,{...memberForm,id:Math.max(0,...prev.map(m=>m.id))+1,status:'Aktif'}]);
+    const username=memberForm.username.trim();
+    const duplicate=members.some(member=>
+      member.id!==modal.item?.id &&
+      (member.username.toLowerCase()===username.toLowerCase() ||
+       member.nta.toLowerCase()===username.toLowerCase() ||
+       member.nta.toLowerCase()===memberForm.nta.trim().toLowerCase())
+    );
+    if (duplicate) {
+      notify('Username atau NTA sudah digunakan anggota lain.');
+      return;
+    }
+    if (modal.item && memberForm.password && memberForm.password.length<6) {
+      notify('Kata sandi harus terdiri dari minimal 6 karakter.');
+      return;
+    }
+    if(modal.item) setMembers(prev=>prev.map(m=>m.id===modal.item.id?{...memberForm,username,password:memberForm.password||m.password,id:m.id,status:m.status||'Aktif'}:m));
+    else setMembers(prev=>[...prev,{...memberForm,username,id:Math.max(0,...prev.map(m=>m.id))+1,status:'Aktif'}]);
     setModal(null); notify(modal.item?'Data anggota diperbarui':'Anggota berhasil ditambahkan (demo)');
   };
 
@@ -340,15 +390,15 @@ function App() {
             </div>
           </div>
 
-          {page==='dashboard'    && <Dashboard user={user} members={members} schedule={schedule} announcements={announcements} attendance={attendance} avgAttendance={avgAttendance} go={go}/>}
+          {page==='dashboard'    && <Dashboard user={user} members={visibleMembers} schedule={schedule} announcements={announcements} attendance={visibleAttendance} avgAttendance={visibleAttendanceRate} assessment={visibleAssessments[0]} go={go}/>}
           {page==='members'      && <Members members={filteredMembers} query={query} setQuery={setQuery} onAdd={()=>openMember()} onEdit={openMember} onDelete={m=>setModal({type:'deleteMember',item:m})}/>}
           {page==='schedule'     && <Schedule schedule={schedule} onAdd={()=>openSchedule()} onEdit={openSchedule} onDelete={item=>setModal({type:'deleteSchedule',item})} role={user.role}/>}
-          {page==='attendance'   && <Attendance members={members} attendance={attendance} setAttendance={setAttendance} role={user.role} notify={notify}/>}
+          {page==='attendance'   && <Attendance members={visibleMembers} attendance={visibleAttendance} setAttendance={setAttendance} role={user.role} notify={notify}/>}
           {page==='activities'   && <Activities activities={activities} setActivities={setActivities} role={user.role} notify={notify}/>}
           {page==='assessments'  && (
             <Assessments
-              assessments={assessments}
-              members={members}
+              assessments={visibleAssessments}
+              members={visibleMembers}
               role={user.role}
               notify={notify}
               skuItems={skuItems} setSkuItems={setSkuItems}
@@ -399,6 +449,9 @@ function App() {
                 </label>
                 <label>Nomor HP<input value={memberForm.phone} onChange={e=>setMemberForm({...memberForm,phone:e.target.value})}/></label>
                 <label>Sangga<input required value={memberForm.team} placeholder="Contoh: Perintis, Pencoba, Pendobrak" onChange={e=>setMemberForm({...memberForm,team:e.target.value})}/></label>
+                <label>Username login<input required autoComplete="off" value={memberForm.username} placeholder="Contoh: NTA atau username" onChange={e=>setMemberForm({...memberForm,username:e.target.value})}/></label>
+                <label>Kata sandi login<input type="password" autoComplete="new-password" required={!modal.item} minLength="6" value={memberForm.password} placeholder={modal.item?'Kosongkan jika tidak diubah':'Minimal 6 karakter'} onChange={e=>setMemberForm({...memberForm,password:e.target.value})}/></label>
+                {modal.item&&<p className="form-hint full">Username anggota dapat diperbarui. Kosongkan kata sandi bila ingin mempertahankan kata sandi saat ini.</p>}
                 <div className="modal-actions">
                   <Button variant="secondary" onClick={()=>setModal(null)}>Batal</Button>
                   <Button type="submit">Simpan Anggota</Button>
@@ -460,7 +513,9 @@ function App() {
 // ═══════════════════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════════════════
-function Dashboard({user,members,schedule,announcements,attendance,avgAttendance,go}) {
+function Dashboard({user,members,schedule,announcements,attendance,avgAttendance,assessment,go}) {
+  const isMember=user.role==='Anggota';
+  const memberAttendance=attendance[members[0]?.id];
   const bars=[38,56,45,72,60,84,67,92,76,88,69,95];
   return (
     <div className="dashboard-grid">
@@ -471,7 +526,7 @@ function Dashboard({user,members,schedule,announcements,attendance,avgAttendance
           <p>Langkah kecil hari ini, membentuk pemimpin hebat esok hari. Yuk, cek aktivitas Pramuka minggu ini.</p>
           <div className="welcome-meta">
             <span><CalendarDays size={15}/> Minggu ke-2 Oktober</span>
-            <span><Users size={15}/> {members.length} anggota aktif</span>
+            <span><Users size={15}/>{isMember?`${members[0]?.className} · Sangga ${members[0]?.team}`:`${members.length} anggota aktif`}</span>
           </div>
         </div>
 
@@ -492,32 +547,46 @@ function Dashboard({user,members,schedule,announcements,attendance,avgAttendance
       </section>
 
       <div className="stats-grid">
-        <StatCard title="Anggota Aktif" value={members.length.toString().padStart(2,'0')} note="Anggota terdaftar dalam demo" icon={Users} tint="yellow" trend="+2.4%"/>
-        <StatCard title="Kehadiran Hari Ini" value={`${avgAttendance}%`} note="Berdasarkan status absensi demo" icon={CalendarCheck} tint="green" trend="+4.8%"/>
-        <StatCard title="Agenda Kegiatan" value="03" note="Agenda aktif dan riwayat" icon={TentTree} tint="purple" trend="+1 agenda"/>
-        <StatCard title="Rata-rata Penilaian" value="86,5" note="Nilai keterampilan & materi" icon={Award} tint="blue" trend="+3.2%"/>
+        {isMember ? <>
+          <StatCard title="Status Saya" value={members[0]?.status||'—'} note="Status keanggotaan" icon={Users} tint="yellow" trend="Anggota"/>
+          <StatCard title="Absensi Saya" value={memberAttendance||'Belum diisi'} note="Latihan rutin terakhir" icon={CalendarCheck} tint="green" trend="Pribadi"/>
+          <StatCard title="Agenda Kegiatan" value={schedule.length.toString().padStart(2,'0')} note="Jadwal latihan bersama" icon={TentTree} tint="purple" trend="Agenda"/>
+          <StatCard title="Nilai Keterampilan Saya" value={assessment?.skill??'—'} note="Skala penilaian 0–100" icon={Award} tint="blue" trend="Pribadi"/>
+        </> : <>
+          <StatCard title="Anggota Aktif" value={members.length.toString().padStart(2,'0')} note="Anggota terdaftar dalam demo" icon={Users} tint="yellow" trend="+2.4%"/>
+          <StatCard title="Kehadiran Hari Ini" value={`${avgAttendance}%`} note="Berdasarkan status absensi demo" icon={CalendarCheck} tint="green" trend="+4.8%"/>
+          <StatCard title="Agenda Kegiatan" value="03" note="Agenda aktif dan riwayat" icon={TentTree} tint="purple" trend="+1 agenda"/>
+          <StatCard title="Rata-rata Penilaian" value="86,5" note="Nilai keterampilan & materi" icon={Award} tint="blue" trend="+3.2%"/>
+        </>}
       </div>
 
       <section className="panel chart-panel">
         <div className="panel-heading">
-          <div><h3>Statistik Kehadiran</h3><p>Ringkasan aktivitas latihan mingguan</p></div>
-          <button className="select-chip" onClick={()=>go('attendance')}>Lihat absensi <ArrowUpRight size={14}/></button>
+          <div><h3>{isMember?'Absensi Saya':'Statistik Kehadiran'}</h3><p>{isMember?'Status kehadiran pribadi pada latihan terakhir':'Ringkasan aktivitas latihan mingguan'}</p></div>
+          <button className="select-chip" onClick={()=>go('attendance')}>{isMember?'Detail absensi':'Lihat absensi'} <ArrowUpRight size={14}/></button>
         </div>
-        <div className="chart-summary">
-          <strong>86,4%</strong>
-          <span className="positive"><TrendingUp size={14}/> 8,2% <small>dari periode lalu</small></span>
-        </div>
-        <div className="bar-chart">
-          {bars.map((h,i)=>(
-            <div className="bar-column" key={i}>
-              <div className={`bar ${i===11?'bar-highlight':''}`} style={{height:`${h}%`}} title={`${h}%`}/>
-              <span>{['S','S','R','K','J','S','M','S','S','R','K','J'][i]}</span>
-            </div>
-          ))}
-        </div>
-        <div className="chart-legend">
-          <span><i/> Persentase kehadiran</span><span>12 hari terakhir</span>
-        </div>
+        {isMember ? (
+          <div className="chart-summary">
+            <strong>{memberAttendance||'Belum diisi'}</strong>
+            <span className="positive"><CalendarCheck size={14}/> Status pribadi <small>latihan terakhir</small></span>
+          </div>
+        ) : <>
+          <div className="chart-summary">
+            <strong>86,4%</strong>
+            <span className="positive"><TrendingUp size={14}/> 8,2% <small>dari periode lalu</small></span>
+          </div>
+          <div className="bar-chart">
+            {bars.map((h,i)=>(
+              <div className="bar-column" key={i}>
+                <div className={`bar ${i===11?'bar-highlight':''}`} style={{height:`${h}%`}} title={`${h}%`}/>
+                <span>{['S','S','R','K','J','S','M','S','S','R','K','J'][i]}</span>
+              </div>
+            ))}
+          </div>
+          <div className="chart-legend">
+            <span><i/> Persentase kehadiran</span><span>12 hari terakhir</span>
+          </div>
+        </>}
       </section>
 
       <section className="panel schedule-panel">
@@ -581,7 +650,7 @@ function Members({members,query,setQuery,onAdd,onEdit,onDelete}) {
       <div className="toolbar">
         <div className="search-box">
           <Search size={17}/>
-          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama, NTA, kelas, atau sangga..."/>
+          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama, NTA, username, kelas, atau sangga..."/>
         </div>
         <button className="btn btn-secondary" onClick={()=>setQuery('')}><Filter size={15}/> Reset filter</button>
         <span className="results-count">{members.length} anggota ditemukan</span>
@@ -594,6 +663,7 @@ function Members({members,query,setQuery,onAdd,onEdit,onDelete}) {
                 <th style={{width:44}}>NO.</th>
                 <th>ANGGOTA</th>
                 <th>NTA</th>
+                <th>USERNAME LOGIN</th>
                 <th>KELAS</th>
                 <th>SANGGA</th>
                 <th>STATUS</th>
@@ -611,6 +681,7 @@ function Members({members,query,setQuery,onAdd,onEdit,onDelete}) {
                     </div>
                   </td>
                   <td>{m.nta}</td>
+                  <td>{m.username}</td>
                   <td>{m.className}</td>
                   <td><span className="team-label">{m.team}</span></td>
                   <td><Badge tone="green">{m.status}</Badge></td>
@@ -767,8 +838,8 @@ function Attendance({members,attendance,setAttendance,role,notify}) {
           </table>
         </div>
         <div className="table-footer">
-          <span>Persentase hadir: <strong>{Math.round(Object.values(attendance).filter(v=>v==='Hadir').length/Math.max(members.length,1)*100)}%</strong></span>
-          <Button variant="secondary" onClick={()=>notify('Absensi demo ditandai tersimpan')}>Simpan Absensi</Button>
+          <span>{role==='Anggota'?'Status absensi pribadi':'Persentase hadir'}: <strong>{role==='Anggota'?(attendance[members[0]?.id]||'Belum diisi'):`${Math.round(Object.values(attendance).filter(v=>v==='Hadir').length/Math.max(members.length,1)*100)}%`}</strong></span>
+          {role!=='Anggota'&&<Button variant="secondary" onClick={()=>notify('Absensi demo ditandai tersimpan')}>Simpan Absensi</Button>}
         </div>
       </section>
     </>
@@ -1008,14 +1079,21 @@ function Assessments({assessments, members, role, notify,
       {tab==='overview' && (
         <>
           <div className="stats-grid">
-            <StatCard title="Rata-rata Keterampilan" value="86" note="Skala 0–100" icon={Award} tint="yellow" trend="Baik"/>
-            <StatCard title="Rata-rata Materi" value="87" note="Skala 0–100" icon={BookOpenCheck} tint="green" trend="Baik"/>
-            <StatCard title="Progres SKU" value="68%" note="Rata-rata penyelesaian" icon={ShieldCheck} tint="blue" trend="+8%"/>
-            <StatCard title="Progres SKK" value="46%" note="Rata-rata penyelesaian" icon={Sprout} tint="purple" trend="+5%"/>
+            {role==='Anggota' ? <>
+              <StatCard title="Keterampilan Saya" value={assessments[0]?.skill??'—'} note="Skala 0–100" icon={Award} tint="yellow" trend="Pribadi"/>
+              <StatCard title="Materi Saya" value={assessments[0]?.material??'—'} note="Skala 0–100" icon={BookOpenCheck} tint="green" trend="Pribadi"/>
+              <StatCard title="Progres SKU Saya" value={assessments[0]?`${assessments[0].sku}%`:'—'} note="Progres pribadi" icon={ShieldCheck} tint="blue" trend="Pribadi"/>
+              <StatCard title="Progres SKK Saya" value={assessments[0]?`${assessments[0].skk}%`:'—'} note="Progres pribadi" icon={Sprout} tint="purple" trend="Pribadi"/>
+            </> : <>
+              <StatCard title="Rata-rata Keterampilan" value="86" note="Skala 0–100" icon={Award} tint="yellow" trend="Baik"/>
+              <StatCard title="Rata-rata Materi" value="87" note="Skala 0–100" icon={BookOpenCheck} tint="green" trend="Baik"/>
+              <StatCard title="Progres SKU" value="68%" note="Rata-rata penyelesaian" icon={ShieldCheck} tint="blue" trend="+8%"/>
+              <StatCard title="Progres SKK" value="46%" note="Rata-rata penyelesaian" icon={Sprout} tint="purple" trend="+5%"/>
+            </>}
           </div>
           <section className="panel table-panel">
             <div className="panel-heading inner-heading">
-              <div><h3>Perkembangan Anggota</h3><p>Rekap penilaian keterampilan dan pencapaian</p></div>
+              <div><h3>{role==='Anggota'?'Penilaian Saya':'Perkembangan Anggota'}</h3><p>{role==='Anggota'?'Nilai dan pencapaian akun Anda':'Rekap penilaian keterampilan dan pencapaian'}</p></div>
               <Badge tone="green">Semester Ganjil</Badge>
             </div>
             <div className="table-wrap">
@@ -1024,7 +1102,7 @@ function Assessments({assessments, members, role, notify,
                   <tr><th>NO.</th><th>NAMA</th><th>KETERAMPILAN</th><th>MATERI</th><th>SKU</th><th>SKK</th><th>STATUS</th></tr>
                 </thead>
                 <tbody>
-                  {assessments.filter(a=>role!=='Anggota'||a.name==='Alya Putri').map((a,idx)=>(
+                  {assessments.map((a,idx)=>(
                     <tr key={a.id}>
                       <td className="col-no">{idx+1}</td>
                       <td>
@@ -1042,6 +1120,7 @@ function Assessments({assessments, members, role, notify,
                   ))}
                 </tbody>
               </table>
+              {assessments.length===0&&<Empty title="Penilaian belum tersedia" text="Data penilaian untuk akun Anda belum ditambahkan."/>}
             </div>
             <div className="info-banner">
               <Award size={17}/>

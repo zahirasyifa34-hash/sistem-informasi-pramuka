@@ -49,7 +49,7 @@ Struktur dapat disederhanakan bila sesuai, tanpa menghilangkan pemisahan data, k
 ### Step 1 — Foundation
 - Buat shell aplikasi, palet, tipografi, sidebar, header, responsive grid.
 - Siapkan data dummy terpusat.
-- Buat login simulasi untuk role Admin dan Anggota, termasuk kontrol lihat/sembunyikan kata sandi.
+- Buat login simulasi untuk Admin dan akun individual Anggota; validasi kredensial dari data dummy dan sediakan kontrol lihat/sembunyikan kata sandi.
 
 ### Step 2 — Dashboard
 - Kartu statistik, grafik kehadiran sederhana, jadwal terdekat, pengumuman.
@@ -57,22 +57,22 @@ Struktur dapat disederhanakan bila sesuai, tanpa menghilangkan pemisahan data, k
 
 ### Step 3 — Anggota
 - Tabel anggota, pencarian, filter regu/status.
-- Form tambah/edit dan konfirmasi hapus berbasis state lokal.
+- Form tambah/edit mencakup username unik dan pengaturan kata sandi akun; konfirmasi hapus berbasis state lokal.
 
 ### Step 4 — Jadwal dan Absensi
 - Daftar jadwal, kalender visual, form jadwal.
-- Tabel absensi, pilihan status, riwayat, persentase kehadiran.
+- Tabel absensi, pilihan status, riwayat, persentase kehadiran; akun Anggota hanya melihat absensinya sendiri.
 
 ### Step 5 — Kegiatan dan Penilaian
 - Kartu/daftar kegiatan dan dokumentasi placeholder.
-- Rekap penilaian, SKU/SKK, indikator progres.
+- Rekap penilaian, SKU/SKK, indikator progres; akun Anggota hanya melihat penilaian miliknya.
 
 ### Step 6 — Laporan dan Pengumuman
 - Filter laporan dan tampilan print browser.
 - Daftar dan form pengumuman demo.
 
 ### Step 7 — Quality Pass
-- Uji alur role, navigasi, form, search/filter, konfirmasi, responsive.
+- Uji akun Admin dan beberapa akun Anggota, isolasi data berdasarkan NTA, navigasi, form, search/filter, konfirmasi, responsive.
 - Periksa console error, overflow, empty state, fokus keyboard.
 - Perbarui README bila instruksi berubah.
 

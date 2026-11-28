@@ -495,6 +495,7 @@ tbody tr:hover{background:#fdfdf9}
 .modal-head h2{font:800 20px Manrope,sans-serif;margin:6px 0 0}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .form-grid label,.login-form label{display:grid;gap:7px;font-size:11px;font-weight:700;color:#61695c}
+.form-hint{margin:-5px 0 0;color:#8b9188;font-size:10px;line-height:1.5}
 .form-grid input,.form-grid select,.form-grid textarea,.login-form input,.login-form select{width:100%;border:1px solid #e0e5da;border-radius:8px;background:#fff;padding:10px 11px;color:#343b31;font-size:12px;min-width:0}
 .form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus,.login-form input:focus,.login-form select:focus{outline:2px solid #f0d452;border-color:#d8bf44}
 .form-grid .full{grid-column:1/-1}
@@ -532,6 +533,7 @@ tbody tr:hover{background:#fdfdf9}
 .login-form>p{font-size:12px;margin:0 0 13px}
 .muted{color:#92998e}
 .login-form label{margin-top:6px}
+.login-error{margin:0;color:#b33d3d;font-size:11px;font-weight:600}
 .password-input-wrap{position:relative}
 .password-input-wrap input{padding-right:40px}
 .password-toggle{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#828a83;padding:0}

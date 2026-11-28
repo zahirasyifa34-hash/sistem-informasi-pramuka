@@ -20,7 +20,9 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 
 ## 4. Ruang Lingkup
 ### Termasuk
-- Login/logout simulasi dan tampilan sesuai peran.
+- Login/logout simulasi untuk Admin dan akun individual Anggota.
+- Pengaturan username/NTA dan kata sandi dummy anggota oleh Admin.
+- Tampilan dan rekap Anggota difilter ke identitas anggota yang sedang login; jadwal dan pengumuman latihan berlaku bersama.
 - Dashboard statistik, grafik sederhana, jadwal terdekat, pengumuman.
 - Manajemen anggota: lihat, cari, filter, tambah, edit, hapus, detail.
 - Jadwal latihan: daftar dan kalender visual, tambah/edit/hapus.
@@ -40,8 +42,9 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 - Klaim bahwa perubahan data disimpan permanen.
 
 ## 5. Kebutuhan Fungsional
-- **FR-01 Login & akses:** form login demo untuk Admin dan Anggota, kontrol lihat/sembunyikan kata sandi, logout, navigasi sesuai role.
-- **FR-02 Anggota:** nama, NIS, kelas, jenis kelamin, nomor HP, regu, status aktif; pencarian, filter, CRUD demo.
+- **FR-01 Login & akses:** form login demo untuk Admin dan akun individual Anggota, username/NTA dan kata sandi, kontrol lihat/sembunyikan kata sandi, validasi kredensial lokal, logout, navigasi sesuai role.
+- **FR-02 Anggota:** nama, NTA unik, username login unik, kata sandi demo, kelas, jenis kelamin, nomor HP, sangga, status aktif; Admin dapat mencari, memfilter, menambah, mengedit data dan kredensial, serta menghapus data demo.
+- **FR-02a Data pribadi Anggota:** dashboard, absensi, dan penilaian anggota dibatasi ke data dengan identitas/NTA anggota yang sedang login; jadwal latihan dan pengumuman adalah informasi bersama.
 - **FR-03 Jadwal:** tanggal, waktu, lokasi, materi; daftar/kalender, CRUD demo.
 - **FR-04 Absensi:** hadir/izin/sakit/alpa, filter tanggal/regu/anggota, riwayat, persentase otomatis dari data dummy.
 - **FR-05 Kegiatan:** tanggal, tempat, deskripsi, peserta, dokumentasi dummy, status mendatang/selesai.
@@ -66,13 +69,20 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 ## 8. Kriteria Penerimaan
 1. Dapat dijalankan dengan `npm install` dan `npm run dev`.
 2. Login demo tersedia untuk role Admin dan Anggota.
-3. Delapan kelompok fitur punya halaman/area UI.
-4. Aksi demo yang disediakan merespons dan mengubah state lokal.
-5. Data grafik dan statistik bersumber dari data dummy yang konsisten.
-6. Tidak ada backend/API/database.
-7. Layout tetap usable pada viewport desktop dan mobile.
-8. Tombol utama tidak inert; aksi yang belum diimplementasikan diberi keterangan.
-9. Dokumen dan implementasi mengikuti SOT.
+3. Admin dapat mengatur username/NTA dan kata sandi akun setiap anggota tanpa username duplikat.
+4. Login dengan kredensial anggota menampilkan nama anggota yang cocok dengan data anggota.
+5. Anggota hanya dapat melihat data absensi dan penilaian miliknya; jadwal/pengumuman tetap informasi bersama.
+6. Delapan kelompok fitur punya halaman/area UI.
+7. Aksi demo yang disediakan merespons dan mengubah state lokal.
+8. Tidak ada backend/API/database atau penyimpanan persisten.
+9. Layout tetap usable pada viewport desktop dan mobile.
+10. Tombol utama tidak inert; aksi yang belum diimplementasikan diberi keterangan.
+11. Dokumen dan implementasi mengikuti SOT.
+
+### Kredensial Uji Demo
+- Admin: `admin@pramuka.local` / `admin123`.
+- Anggota awal: username adalah NTA; kata sandi awal berupa nama anggota huruf kecil tanpa spasi diikuti NTA (contoh: `240101` / `alyaputri240101`).
 
 ## 9. Batas Perubahan
 Penambahan fitur, backend, database, API, atau perubahan stack harus disetujui pemilik proyek dan diperbarui pada SOT terlebih dahulu.
+Kredensial prototipe berada di data/front-end dan bukan mekanisme autentikasi aman untuk produksi.
