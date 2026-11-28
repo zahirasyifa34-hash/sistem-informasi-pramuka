@@ -6,7 +6,7 @@ import {
   CheckCircle2, CircleAlert, Download, Filter, ShieldCheck, Sprout,
   CalendarCheck, TrendingUp, BookOpenCheck, Trash2, Pencil, Eye, Send,
   ListChecks, UserRound, Sparkles, Upload, Image, FileText, AlertCircle,
-  Printer, Star, Camera
+  Printer, Star, Camera, EyeOff
 } from 'lucide-react';
 import {
   initialMembers, initialSchedule, initialAnnouncements,
@@ -74,14 +74,14 @@ async function extractImagesFromDocx(arrayBuffer) {
 
 // ─── CONSTANTS ─────────────────────────────────────────────────────────────
 const navItems = [
-  { id: 'dashboard',    label: 'Dashboard',      icon: LayoutDashboard, roles: ['Admin','Pembina','Anggota'] },
-  { id: 'members',      label: 'Data Anggota',   icon: Users,           roles: ['Admin','Pembina'] },
-  { id: 'schedule',     label: 'Jadwal Latihan', icon: CalendarDays,    roles: ['Admin','Pembina','Anggota'] },
-  { id: 'attendance',   label: 'Absensi',        icon: ClipboardCheck,  roles: ['Admin','Pembina','Anggota'] },
-  { id: 'activities',   label: 'Kegiatan',       icon: TentTree,        roles: ['Admin','Pembina','Anggota'] },
-  { id: 'assessments',  label: 'Penilaian',      icon: Award,           roles: ['Admin','Pembina','Anggota'] },
-  { id: 'reports',      label: 'Laporan',        icon: FileBarChart,    roles: ['Admin','Pembina'] },
-  { id: 'announcements',label: 'Pengumuman',     icon: Megaphone,       roles: ['Admin','Pembina','Anggota'] },
+  { id: 'dashboard',    label: 'Dashboard',      icon: LayoutDashboard, roles: ['Admin','Anggota'] },
+  { id: 'members',      label: 'Data Anggota',   icon: Users,           roles: ['Admin'] },
+  { id: 'schedule',     label: 'Jadwal Latihan', icon: CalendarDays,    roles: ['Admin','Anggota'] },
+  { id: 'attendance',   label: 'Absensi',        icon: ClipboardCheck,  roles: ['Admin','Anggota'] },
+  { id: 'activities',   label: 'Kegiatan',       icon: TentTree,        roles: ['Admin','Anggota'] },
+  { id: 'assessments',  label: 'Penilaian',      icon: Award,           roles: ['Admin','Anggota'] },
+  { id: 'reports',      label: 'Laporan',        icon: FileBarChart,    roles: ['Admin'] },
+  { id: 'announcements',label: 'Pengumuman',     icon: Megaphone,       roles: ['Admin','Anggota'] },
 ];
 
 const pageTitles = {
@@ -136,6 +136,7 @@ function Login({ onLogin }) {
   const [email, setEmail] = useState('admin@pramuka.local');
   const [role, setRole] = useState('Admin');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   return (
     <main className="login-page">
       <div className="login-art">
@@ -158,15 +159,22 @@ function Login({ onLogin }) {
         <div className="login-art-footer"><ShieldCheck size={15}/> Ruang digital kegiatan Pramuka</div>
       </div>
       <div className="login-form-wrap">
-        <form className="login-form" onSubmit={e=>{e.preventDefault();onLogin({email,role,name:role==='Anggota'?'Alya Putri':role==='Pembina'?'Kak Dinda Pratiwi':'Administrator'});}}>
+        <form className="login-form" onSubmit={e=>{e.preventDefault();onLogin({email,role,name:role==='Anggota'?'Alya Putri':'Administrator'});}}>
           <span className="eyebrow">SELAMAT DATANG KEMBALI</span>
           <h2>Masuk ke akunmu</h2>
           <p className="muted">Gunakan akun demo untuk menjelajahi prototipe.</p>
           <label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label>
-          <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" placeholder="Masukkan password apa saja"/></label>
+          <label>Password
+            <div className="password-input-wrap">
+              <input value={password} onChange={e=>setPassword(e.target.value)} type={showPassword?'text':'password'} placeholder="Masukkan password apa saja"/>
+              <button type="button" className="password-toggle" aria-label={showPassword?'Sembunyikan kata sandi':'Lihat kata sandi'} aria-pressed={showPassword} onClick={()=>setShowPassword(value=>!value)}>
+                {showPassword?<EyeOff size={17}/>:<Eye size={17}/>}
+              </button>
+            </div>
+          </label>
           <label>Masuk sebagai
-            <select value={role} onChange={e=>{setRole(e.target.value);setEmail(e.target.value==='Admin'?'admin@pramuka.local':e.target.value==='Pembina'?'pembina@pramuka.local':'anggota@pramuka.local')}}>
-              <option>Admin</option><option>Pembina</option><option>Anggota</option>
+            <select value={role} onChange={e=>{setRole(e.target.value);setEmail(e.target.value==='Admin'?'admin@pramuka.local':'anggota@pramuka.local')}}>
+              <option>Admin</option><option>Anggota</option>
             </select>
           </label>
           <Button type="submit" icon={ArrowRight}>Masuk ke Dashboard</Button>
@@ -390,11 +398,7 @@ function App() {
                   </select>
                 </label>
                 <label>Nomor HP<input value={memberForm.phone} onChange={e=>setMemberForm({...memberForm,phone:e.target.value})}/></label>
-                <label>Sangga
-                  <select value={memberForm.team} onChange={e=>setMemberForm({...memberForm,team:e.target.value})}>
-                    <option>Melati</option><option>Garuda</option><option>Elang</option><option>Mawar</option>
-                  </select>
-                </label>
+                <label>Sangga<input required value={memberForm.team} placeholder="Contoh: Perintis, Pencoba, Pendobrak" onChange={e=>setMemberForm({...memberForm,team:e.target.value})}/></label>
                 <div className="modal-actions">
                   <Button variant="secondary" onClick={()=>setModal(null)}>Batal</Button>
                   <Button type="submit">Simpan Anggota</Button>

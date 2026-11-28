@@ -44,7 +44,6 @@ Hindari ukuran teks terlalu kecil.
 
 ## 6. Navigasi dan Peran
 - Admin: Dashboard, Anggota, Jadwal, Absensi, Kegiatan, Penilaian, Laporan, Pengumuman.
-- Pembina: Dashboard, Anggota, Jadwal, Absensi, Kegiatan, Penilaian, Laporan, Pengumuman.
 - Anggota: Dashboard, Jadwal, Absensi Saya, Kegiatan, Penilaian Saya, Pengumuman.
 UI boleh menyembunyikan menu berdasarkan role, tetapi hal ini hanya simulasi front-end.
 

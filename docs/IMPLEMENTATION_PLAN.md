@@ -49,7 +49,7 @@ Struktur dapat disederhanakan bila sesuai, tanpa menghilangkan pemisahan data, k
 ### Step 1 — Foundation
 - Buat shell aplikasi, palet, tipografi, sidebar, header, responsive grid.
 - Siapkan data dummy terpusat.
-- Buat login simulasi untuk tiga peran.
+- Buat login simulasi untuk role Admin dan Anggota, termasuk kontrol lihat/sembunyikan kata sandi.
 
 ### Step 2 — Dashboard
 - Kartu statistik, grafik kehadiran sederhana, jadwal terdekat, pengumuman.

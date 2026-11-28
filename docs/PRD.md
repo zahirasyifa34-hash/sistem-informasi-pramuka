@@ -13,8 +13,6 @@ Pengelolaan anggota, jadwal, absensi, kegiatan, penilaian, laporan, dan pengumum
 ## 3. Peran Pengguna
 ### Admin
 Melihat dashboard dan seluruh modul, mengelola data pengguna/anggota, dan melihat rekap.
-### Pembina
-Mengelola anggota, regu, jadwal, kegiatan, absensi, penilaian, pengumuman, dan laporan.
 ### Anggota
 Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembangan penilaian.
 
@@ -42,14 +40,14 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 - Klaim bahwa perubahan data disimpan permanen.
 
 ## 5. Kebutuhan Fungsional
-- **FR-01 Login & akses:** form login demo, role admin/pembina/anggota, logout, navigasi sesuai role.
+- **FR-01 Login & akses:** form login demo untuk Admin dan Anggota, kontrol lihat/sembunyikan kata sandi, logout, navigasi sesuai role.
 - **FR-02 Anggota:** nama, NIS, kelas, jenis kelamin, nomor HP, regu, status aktif; pencarian, filter, CRUD demo.
 - **FR-03 Jadwal:** tanggal, waktu, lokasi, materi; daftar/kalender, CRUD demo.
 - **FR-04 Absensi:** hadir/izin/sakit/alpa, filter tanggal/regu/anggota, riwayat, persentase otomatis dari data dummy.
 - **FR-05 Kegiatan:** tanggal, tempat, deskripsi, peserta, dokumentasi dummy, status mendatang/selesai.
 - **FR-06 Penilaian:** nilai keterampilan dan materi, pencapaian SKU/SKK, perkembangan dan rekap.
 - **FR-07 Laporan:** rekap anggota, absensi, kegiatan, penilaian; filter periode dan print browser sebagai simulasi ekspor.
-- **FR-08 Pengumuman:** pengumuman terbaru, perubahan jadwal, perlengkapan yang dibawa; pembuatan/edit demo untuk admin/pembina.
+- **FR-08 Pengumuman:** pengumuman terbaru, perubahan jadwal, perlengkapan yang dibawa; pembuatan/edit demo untuk Admin.
 
 ## 6. Dashboard
 - Sidebar, header, profil/role.
@@ -67,7 +65,7 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 
 ## 8. Kriteria Penerimaan
 1. Dapat dijalankan dengan `npm install` dan `npm run dev`.
-2. Login demo tersedia untuk ketiga role.
+2. Login demo tersedia untuk role Admin dan Anggota.
 3. Delapan kelompok fitur punya halaman/area UI.
 4. Aksi demo yang disediakan merespons dan mengubah state lokal.
 5. Data grafik dan statistik bersumber dari data dummy yang konsisten.

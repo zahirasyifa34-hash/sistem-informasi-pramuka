@@ -532,6 +532,10 @@ tbody tr:hover{background:#fdfdf9}
 .login-form>p{font-size:12px;margin:0 0 13px}
 .muted{color:#92998e}
 .login-form label{margin-top:6px}
+.password-input-wrap{position:relative}
+.password-input-wrap input{padding-right:40px}
+.password-toggle{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#828a83;padding:0}
+.password-toggle:hover{background:#f6f7f2;color:#343b31}
 .login-form>.btn{width:100%;margin-top:12px;padding:13px}
 .demo-note{display:flex;align-items:center;gap:7px;background:#f6f7f2;border-radius:8px;padding:10px;color:#8e9588;font-size:10px;margin-top:5px}
 .demo-note svg{color:#b69b2c;flex:none}
