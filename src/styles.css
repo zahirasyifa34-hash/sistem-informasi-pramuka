@@ -319,8 +319,9 @@ tbody tr:hover{background:#fdfdf9}
 .lightbox-delete{display:inline-flex;align-items:center;gap:6px;background:#c64545;color:#fff;border:0;border-radius:7px;padding:7px 12px;font-size:11px;cursor:pointer;margin-top:4px}
 
 /* ═══ ASSESSMENTS ════════════════════════════════════════════════════════ */
-.assessment-tabs{display:flex;gap:4px;margin-bottom:18px;background:#e9ece5;padding:4px;border-radius:11px;width:fit-content}
-.assessment-tab-btn{border:0;border-radius:8px;padding:9px 16px;background:transparent;color:#7e8678;font-size:11px;font-weight:600;cursor:pointer;transition:.15s}
+.assessment-tabs{display:flex;flex-wrap:nowrap;gap:4px;margin-bottom:18px;background:#e9ece5;padding:4px;border-radius:11px;width:fit-content;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch}
+.assessment-tabs::-webkit-scrollbar{display:none}
+.assessment-tab-btn{flex:0 0 auto;white-space:nowrap;border:0;border-radius:8px;padding:9px 16px;background:transparent;color:#7e8678;font-size:11px;font-weight:600;cursor:pointer;transition:.15s}
 .assessment-tab-btn.active{background:#fff;color:#2c3228;box-shadow:0 1px 5px #0000001a;font-weight:700}
 
 /* ── Score cells ───────────────────────────────────────────────────── */
@@ -669,8 +670,6 @@ tbody tr:hover{background:#fdfdf9}
   .score-cell{grid-template-columns:30px 45px;gap:5px}
   .table-footer{padding:11px 12px}
   th,td{padding-left:12px;padding-right:12px}
-  .assessment-tabs{flex-wrap:wrap}
-  .assessment-tab-btn{font-size:10px;padding:7px 11px}
   .photo-gallery{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
   .ci-catatan{width:100%}
   .checklist-item{grid-template-columns:auto 1fr;gap:8px}
