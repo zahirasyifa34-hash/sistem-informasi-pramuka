@@ -1,76 +1,36 @@
-import React, { useMemo, useState, useRef, useCallback } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import {
   LayoutDashboard, Users, CalendarDays, ClipboardCheck, TentTree, Award,
   FileBarChart, Megaphone, Search, Bell, ChevronDown, Menu, X, LogOut,
   Plus, ArrowUpRight, ArrowRight, MapPin, Clock3, MoreHorizontal,
   CheckCircle2, CircleAlert, Download, Filter, ShieldCheck, Sprout,
   CalendarCheck, TrendingUp, BookOpenCheck, Trash2, Pencil, Eye, Send,
-  ListChecks, UserRound, Sparkles, Upload, Image, FileText, AlertCircle,
+  UserRound, Sparkles, Upload, Image, FileText, AlertCircle,
   Printer, Star, Camera, EyeOff
 } from 'lucide-react';
 import {
   initialMembers, initialSchedule, initialAnnouncements,
   initialActivities, initialAssessments, SCHOOL_IDENTITY
 } from './data/mockData.js';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import JSZip from 'jszip';
+import { initialSkuMasterItems, SKU_TIERS, SKU_PROGRESS_STATUSES } from './data/skuData.js';
+import { initialSkkMasterItems, initialGarudaMasterItems } from './data/competencyData.js';
+import { CompetencyAssessmentPanel, CompetencyMasterPanel } from './components/CompetencyPanels.jsx';
 import {
-  extractPdfPages,
-  runOcrPages,
-  parseStructuredPages,
-} from './utils/documentParser.js';
+  SKU_MASTER_STORAGE_KEY,
+  SKU_PROGRESS_STORAGE_KEY,
+  SKK_MASTER_STORAGE_KEY,
+  SKK_PROGRESS_STORAGE_KEY,
+  GARUDA_MASTER_STORAGE_KEY,
+  GARUDA_PROGRESS_STORAGE_KEY,
+  isSkuMasterList,
+  isSkuProgressMap,
+  isRequirementList,
+  isRequirementProgressMap,
+  readLocalData,
+  writeLocalData,
+} from './utils/skuStorage.js';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-// ── Helper: Extract ordered embedded images from DOCX ───────────────────────
-async function extractImagesFromDocx(arrayBuffer) {
-  const zip = await JSZip.loadAsync(arrayBuffer);
-  const mediaFiles = Object.keys(zip.files).filter(
-    name => /^word\/media\/.+\.(png|jpe?g|bmp|webp)$/i.test(name) && !zip.files[name].dir
-  );
-  if (mediaFiles.length === 0) return [];
-
-  // Try to preserve document order via document.xml + document.xml.rels
-  let orderedPaths = [];
-  try {
-    const docXmlFile = zip.file('word/document.xml');
-    const relsFile = zip.file('word/_rels/document.xml.rels');
-    if (docXmlFile && relsFile) {
-      const docXml = await docXmlFile.async('string');
-      const relsXml = await relsFile.async('string');
-      const relMap = {};
-      const relRegex = /Id="(rId\d+)"[^>]*Target="([^"]+)"/g;
-      let m;
-      while ((m = relRegex.exec(relsXml)) !== null) {
-        const target = m[2].startsWith('media/') ? `word/${m[2]}` : m[2].replace(/^\/+/, '');
-        relMap[m[1]] = target;
-      }
-      const embedRegex = /r:(?:embed|link)="(rId\d+)"/g;
-      while ((m = embedRegex.exec(docXml)) !== null) {
-        const path = relMap[m[1]];
-        if (path && mediaFiles.includes(path) && !orderedPaths.includes(path)) {
-          orderedPaths.push(path);
-        }
-      }
-    }
-  } catch {
-    // fallback to natural sort below
-  }
-
-  // Append any remaining media files in natural numeric order
-  const remaining = mediaFiles
-    .filter(p => !orderedPaths.includes(p))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-  orderedPaths = [...orderedPaths, ...remaining];
-
-  const blobs = [];
-  for (const path of orderedPaths) {
-    const blob = await zip.file(path).async('blob');
-    blobs.push(blob);
-  }
-  return blobs;
-}
 
 // ─── CONSTANTS ─────────────────────────────────────────────────────────────
 const navItems = [
@@ -193,7 +153,7 @@ function Login({ onLogin }) {
           </label>
           {error && <p className="login-error" role="alert">{error}</p>}
           <Button type="submit" icon={ArrowRight}>Masuk ke Dashboard</Button>
-          <div className="demo-note"><CircleAlert size={15}/><span>{role==='Admin'?'Demo Admin: admin@pramuka.local · admin123':'Gunakan username/NTA dan kata sandi yang diatur Admin.'} Data tidak tersimpan permanen.</span></div>
+          <div className="demo-note"><CircleAlert size={15}/><span>{role==='Admin'?'Demo Admin: admin@pramuka.local · admin123':'Gunakan username/NTA dan kata sandi yang diatur Admin.'} Master SKU, SKK, Garuda, dan status penilaian tersimpan lokal di browser ini; data lainnya bersifat demo.</span></div>
         </form>
       </div>
     </main>
@@ -211,14 +171,25 @@ function App() {
   const [activities, setActivities]   = useState(initialActivities);
   const [assessments, setAssessments] = useState(initialAssessments);
 
-  // Document sets for SKU/SKK/Garuda
-  const [skuItems,    setSkuItems]    = useState([]); // [{id,text,note}]
-  const [skkItems,    setSkkItems]    = useState([]);
-  const [garudaItems, setGarudaItems] = useState([]);
-
-  // Assessment checklist per-anggota per-type
-  const [checklistData, setChecklistData] = useState({});
-  // shape: { [memberId]: { sku: [{...item, done, catatan}], skk:[], garuda:[] } }
+  // SKU master and individual progress are kept in separate browser-local stores.
+  const [skuMasterState, setSkuMasterState] = useState(() =>
+    readLocalData(SKU_MASTER_STORAGE_KEY, initialSkuMasterItems, isSkuMasterList)
+  );
+  const [skuProgressState, setSkuProgressState] = useState(() =>
+    readLocalData(SKU_PROGRESS_STORAGE_KEY, {}, isSkuProgressMap)
+  );
+  const [skkMasterState, setSkkMasterState] = useState(() =>
+    readLocalData(SKK_MASTER_STORAGE_KEY, initialSkkMasterItems, isRequirementList)
+  );
+  const [skkProgressState, setSkkProgressState] = useState(() =>
+    readLocalData(SKK_PROGRESS_STORAGE_KEY, {}, isRequirementProgressMap)
+  );
+  const [garudaMasterState, setGarudaMasterState] = useState(() =>
+    readLocalData(GARUDA_MASTER_STORAGE_KEY, initialGarudaMasterItems, isRequirementList)
+  );
+  const [garudaProgressState, setGarudaProgressState] = useState(() =>
+    readLocalData(GARUDA_PROGRESS_STORAGE_KEY, {}, isRequirementProgressMap)
+  );
 
   const [query, setQuery]             = useState('');
   const [modal, setModal]             = useState(null);
@@ -308,13 +279,76 @@ function App() {
     setModal(null); notify('Pengumuman diterbitkan (demo)');
   };
 
-  // ── Checklist helpers
-  const getChecklist = (memberId, type) => checklistData[memberId]?.[type] || [];
-  const setChecklist = (memberId, type, items) => {
-    setChecklistData(prev => ({
-      ...prev,
-      [memberId]: { ...prev[memberId], [type]: items }
-    }));
+  const saveSkuMasterItems = items => {
+    const result = writeLocalData(SKU_MASTER_STORAGE_KEY, items);
+    if (!result.ok) {
+      setSkuMasterState(prev => ({ ...prev, error: result.error }));
+      return false;
+    }
+    setSkuMasterState({ value: items, error: '' });
+    return true;
+  };
+  const saveSkuProgress = (memberId, requirementId, status) => {
+    const next = {
+      ...skuProgressState.value,
+      [memberId]: {
+        ...skuProgressState.value[memberId],
+        [requirementId]: {
+          ...skuProgressState.value[memberId]?.[requirementId],
+          status,
+        },
+      },
+    };
+    const result = writeLocalData(SKU_PROGRESS_STORAGE_KEY, next);
+    setSkuProgressState({ value: next, error: result.error });
+    if (!result.ok) notify(result.error);
+    return result.ok;
+  };
+  const competencyStores = {
+    skk: {
+      master: { key: SKK_MASTER_STORAGE_KEY, state: skkMasterState, setState: setSkkMasterState, validate: isRequirementList },
+      progress: { key: SKK_PROGRESS_STORAGE_KEY, state: skkProgressState, setState: setSkkProgressState },
+    },
+    garuda: {
+      master: { key: GARUDA_MASTER_STORAGE_KEY, state: garudaMasterState, setState: setGarudaMasterState, validate: isRequirementList },
+      progress: { key: GARUDA_PROGRESS_STORAGE_KEY, state: garudaProgressState, setState: setGarudaProgressState },
+    },
+  };
+  const saveCompetencyMasterItems = (type, items) => {
+    const store = competencyStores[type].master;
+    if (!store.validate(items)) {
+      const error = 'Format data persyaratan tidak valid dan belum disimpan.';
+      store.setState(prev => ({ ...prev, error }));
+      return false;
+    }
+    const result = writeLocalData(store.key, items);
+    if (!result.ok) {
+      store.setState(prev => ({ ...prev, error: result.error }));
+      return false;
+    }
+    store.setState({ value: items, error: '' });
+    return true;
+  };
+  const saveCompetencyProgress = (type, memberId, requirementId, status) => {
+    const store = competencyStores[type].progress;
+    const next = {
+      ...store.state.value,
+      [memberId]: {
+        ...store.state.value[memberId],
+        [requirementId]: {
+          ...store.state.value[memberId]?.[requirementId],
+          status,
+        },
+      },
+    };
+    const result = writeLocalData(store.key, next);
+    if (!result.ok) {
+      store.setState(prev => ({ ...prev, error: result.error }));
+      notify(result.error);
+      return false;
+    }
+    store.setState({ value: next, error: '' });
+    return true;
   };
 
   return (
@@ -401,12 +435,24 @@ function App() {
               members={visibleMembers}
               role={user.role}
               notify={notify}
-              skuItems={skuItems} setSkuItems={setSkuItems}
-              skkItems={skkItems} setSkkItems={setSkkItems}
-              garudaItems={garudaItems} setGarudaItems={setGarudaItems}
-              checklistData={checklistData}
-              getChecklist={getChecklist}
-              setChecklist={setChecklist}
+              skuMasterItems={skuMasterState.value}
+              saveSkuMasterItems={saveSkuMasterItems}
+              skuMasterError={skuMasterState.error}
+              skuProgressData={skuProgressState.value}
+              skuProgressError={skuProgressState.error}
+              saveSkuProgress={saveSkuProgress}
+              skkMasterItems={skkMasterState.value}
+              saveSkkMasterItems={items=>saveCompetencyMasterItems('skk',items)}
+              skkMasterError={skkMasterState.error}
+              skkProgressData={skkProgressState.value}
+              skkProgressError={skkProgressState.error}
+              saveSkkProgress={(memberId,requirementId,status)=>saveCompetencyProgress('skk',memberId,requirementId,status)}
+              garudaMasterItems={garudaMasterState.value}
+              saveGarudaMasterItems={items=>saveCompetencyMasterItems('garuda',items)}
+              garudaMasterError={garudaMasterState.error}
+              garudaProgressData={garudaProgressState.value}
+              garudaProgressError={garudaProgressState.error}
+              saveGarudaProgress={(memberId,requirementId,status)=>saveCompetencyProgress('garuda',memberId,requirementId,status)}
             />
           )}
           {page==='reports'      && <Reports members={members} activities={activities} attendance={attendance} avgAttendance={avgAttendance} notify={notify} assessments={assessments}/>}
@@ -1045,18 +1091,65 @@ function ActivityDetail({activity, role, notify, onBack, onUpdate}) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// ASSESSMENTS — Upload SKU/SKK/Garuda + Checklist + Print Document
+// ASSESSMENTS — Master SKU, member scoring, SKK/Garuda, and print
 // ═══════════════════════════════════════════════════════════════════════════
+function getProgressChecklist(memberId, items, progressData) {
+  const memberProgress = progressData[memberId] || {};
+  return items.map(item => {
+    const progress = memberProgress[item.id];
+    return {
+      id: item.id,
+      status: progress?.status || 'Belum dinilai',
+      done: progress?.status === 'Tercapai',
+      catatan: progress?.note || '',
+    };
+  });
+}
+
 function Assessments({assessments, members, role, notify,
-  skuItems, setSkuItems, skkItems, setSkkItems, garudaItems, setGarudaItems,
-  checklistData, getChecklist, setChecklist
+  skuMasterItems, saveSkuMasterItems, skuMasterError, skuProgressData,
+  skuProgressError, saveSkuProgress,
+  skkMasterItems, saveSkkMasterItems, skkMasterError, skkProgressData,
+  skkProgressError, saveSkkProgress,
+  garudaMasterItems, saveGarudaMasterItems, garudaMasterError, garudaProgressData,
+  garudaProgressError, saveGarudaProgress
 }) {
-  const [tab, setTab] = useState('overview');         // overview | sku | skk | garuda | print
-  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [tab, setTab] = useState('overview');
   const [printModal, setPrintModal] = useState(null); // { member, type }
 
-  const selectedMember = members.find(m=>m.id===Number(selectedMemberId));
-  const selectedAssessment = assessments.find(a=>a.name===selectedMember?.name);
+  const skuItemsForTier = tier => skuMasterItems
+    .filter(item => item.tier === tier)
+    .map(item => ({ ...item, topic: item.category, tier: `${item.group} ${item.tier}` }));
+  const getSkuChecklist = (memberId, items) => items.map(item => {
+    const progress = skuProgressData[memberId]?.[item.id];
+    return {
+      id: item.id,
+      status: progress?.status || 'Belum dinilai',
+      done: progress?.status === 'Tercapai',
+      catatan: progress?.note || '',
+    };
+  });
+  const openSkuPrint = (member, tier) => {
+    const items = skuItemsForTier(tier);
+    setPrintModal({
+      member,
+      type: 'sku',
+      tier: `Penegak ${tier}`,
+      items,
+      checklist: getSkuChecklist(member.id, items),
+    });
+  };
+  const openCompetencyPrint = (member, type) => {
+    const sourceItems = type === 'skk' ? skkMasterItems : garudaMasterItems;
+    const progressData = type === 'skk' ? skkProgressData : garudaProgressData;
+    const items = sourceItems.map(item => ({ ...item, topic: item.category }));
+    setPrintModal({
+      member,
+      type,
+      items,
+      checklist: getProgressChecklist(member.id, items, progressData),
+    });
+  };
 
   return (
     <>
@@ -1064,9 +1157,12 @@ function Assessments({assessments, members, role, notify,
       <div className="assessment-tabs">
         {[
           {id:'overview', label:'Ringkasan'},
-          {id:'sku',      label:'Upload SKU'},
-          {id:'skk',      label:'Upload SKK'},
-          {id:'garuda',   label:'Pramuka Garuda'},
+          ...(role === 'Admin' ? [{id:'sku-master', label:'Master Data SKU'}] : []),
+          ...(role === 'Admin' ? [{id:'skk-master', label:'Master Data SKK'}] : []),
+          ...(role === 'Admin' ? [{id:'garuda-master', label:'Master Data Garuda'}] : []),
+          {id:'sku',      label:'Penilaian SKU'},
+          {id:'skk',      label:'Penilaian SKK'},
+          {id:'garuda',   label:'Penilaian Garuda'},
           {id:'print',    label:'Cetak Penilaian'},
         ].map(t=>(
           <button key={t.id} className={`assessment-tab-btn${tab===t.id?' active':''}`} onClick={()=>setTab(t.id)}>
@@ -1130,63 +1226,78 @@ function Assessments({assessments, members, role, notify,
         </>
       )}
 
-      {/* Upload SKU */}
+      {/* SKU master management */}
+      {tab==='sku-master' && role==='Admin' && (
+        <SkuMasterDataPanel
+          items={skuMasterItems}
+          onSave={saveSkuMasterItems}
+          storageError={skuMasterError}
+          notify={notify}
+        />
+      )}
+      {tab==='skk-master' && role==='Admin' && (
+        <CompetencyMasterPanel
+          type="skk"
+          items={skkMasterItems}
+          onSave={saveSkkMasterItems}
+          storageError={skkMasterError}
+          notify={notify}
+        />
+      )}
+      {tab==='garuda-master' && role==='Admin' && (
+        <CompetencyMasterPanel
+          type="garuda"
+          items={garudaMasterItems}
+          onSave={saveGarudaMasterItems}
+          storageError={garudaMasterError}
+          notify={notify}
+        />
+      )}
+
+      {/* SKU member assessment */}
       {tab==='sku' && (
-        <DocumentUploadPanel
-          title="Upload Dokumen SKU"
-          subtitle="Syarat Kecakapan Umum (SKU) Penegak"
-          items={skuItems}
-          setItems={setSkuItems}
-          notify={notify}
-          role={role}
+        <SkuAssessmentPanel
+          items={skuMasterItems}
           members={members}
-          assessments={assessments}
-          getChecklist={getChecklist}
-          setChecklist={setChecklist}
-          docType="sku"
-          selectedMemberId={selectedMemberId}
-          setSelectedMemberId={setSelectedMemberId}
-          onPrint={(member)=>setPrintModal({member, type:'sku'})}
+          role={role}
+          progressData={skuProgressData}
+          storageError={skuProgressError}
+          onStatusChange={saveSkuProgress}
+          onOpenMaster={()=>setTab('sku-master')}
+          onPrint={openSkuPrint}
+          notify={notify}
         />
       )}
 
-      {/* Upload SKK */}
+      {/* SKK member assessment */}
       {tab==='skk' && (
-        <DocumentUploadPanel
-          title="Upload Dokumen SKK"
-          subtitle="Syarat Kecakapan Khusus (SKK)"
-          items={skkItems}
-          setItems={setSkkItems}
+        <CompetencyAssessmentPanel
+          type="skk"
+          items={skkMasterItems}
+          progressData={skkProgressData}
+          storageError={skkProgressError}
+          onStatusChange={(memberId,requirementId,status)=>saveSkkProgress(memberId,requirementId,status)}
           notify={notify}
           role={role}
           members={members}
-          assessments={assessments}
-          getChecklist={getChecklist}
-          setChecklist={setChecklist}
-          docType="skk"
-          selectedMemberId={selectedMemberId}
-          setSelectedMemberId={setSelectedMemberId}
-          onPrint={(member)=>setPrintModal({member, type:'skk'})}
+          onOpenMaster={()=>setTab('skk-master')}
+          onPrint={member=>openCompetencyPrint(member,'skk')}
         />
       )}
 
-      {/* Upload Garuda */}
+      {/* Garuda member assessment */}
       {tab==='garuda' && (
-        <DocumentUploadPanel
-          title="Upload Persyaratan Pramuka Garuda"
-          subtitle="Daftar persyaratan Pramuka Garuda Tingkat Penegak"
-          items={garudaItems}
-          setItems={setGarudaItems}
+        <CompetencyAssessmentPanel
+          type="garuda"
+          items={garudaMasterItems}
+          progressData={garudaProgressData}
+          storageError={garudaProgressError}
+          onStatusChange={(memberId,requirementId,status)=>saveGarudaProgress(memberId,requirementId,status)}
           notify={notify}
           role={role}
           members={members}
-          assessments={assessments}
-          getChecklist={getChecklist}
-          setChecklist={setChecklist}
-          docType="garuda"
-          selectedMemberId={selectedMemberId}
-          setSelectedMemberId={setSelectedMemberId}
-          onPrint={(member)=>setPrintModal({member, type:'garuda'})}
+          onOpenMaster={()=>setTab('garuda-master')}
+          onPrint={member=>openCompetencyPrint(member,'garuda')}
         />
       )}
 
@@ -1195,11 +1306,12 @@ function Assessments({assessments, members, role, notify,
         <PrintDocumentSelector
           members={members}
           assessments={assessments}
-          skuItems={skuItems}
-          skkItems={skkItems}
-          garudaItems={garudaItems}
-          getChecklist={getChecklist}
-          notify={notify}
+          skuItems={skuMasterItems}
+          skuProgressData={skuProgressData}
+          skkItems={skkMasterItems}
+          skkProgressData={skkProgressData}
+          garudaItems={garudaMasterItems}
+          garudaProgressData={garudaProgressData}
         />
       )}
 
@@ -1222,9 +1334,10 @@ function Assessments({assessments, members, role, notify,
               <AssessmentDocument
                 member={printModal.member}
                 assessment={assessments.find(a=>a.name===printModal.member?.name)}
-                items={printModal.type==='sku'?skuItems:printModal.type==='skk'?skkItems:garudaItems}
-                checklist={getChecklist(printModal.member?.id, printModal.type)}
+                items={printModal.items}
+                checklist={printModal.checklist}
                 docType={printModal.type}
+                tier={printModal.tier}
               />
             </div>
           </div>
@@ -1234,469 +1347,300 @@ function Assessments({assessments, members, role, notify,
   );
 }
 
-// ── Document Upload Panel ─────────────────────────────────────────────────
-function DocumentUploadPanel({title,subtitle,items,setItems,notify,role,members,assessments,getChecklist,setChecklist,docType,selectedMemberId,setSelectedMemberId,onPrint}) {
-  const [preview,  setPreview]  = useState(null);  // parsed items before confirm
-  const [previewHeading, setPreviewHeading] = useState('');
-  const [loading,  setLoading]  = useState(false);
-  const [ocrStatus, setOcrStatus] = useState('');
-  const [ocrProgress, setOcrProgress] = useState(0);
-  const [warnMsg,  setWarnMsg]  = useState('');
-  const [errMsg,   setErrMsg]   = useState('');
-  const fileRef = useRef(null);
+function SkuMasterDataPanel({items, onSave, storageError, notify}) {
+  const [selectedTier, setSelectedTier] = useState(SKU_TIERS[0]);
+  const [form, setForm] = useState(null);
+  const tierItems = items
+    .filter(item => item.group === 'Penegak' && item.tier === selectedTier)
+    .sort((a, b) => a.category.localeCompare(b.category, 'id') || Number(a.number) - Number(b.number));
 
-  const selectedMember = members.find(m=>m.id===Number(selectedMemberId));
-  const checklist = getChecklist(Number(selectedMemberId), docType);
+  const startAdd = () => setForm({
+    id: '',
+    group: 'Penegak',
+    tier: selectedTier,
+    category: '',
+    number: '',
+    text: '',
+    demo: false,
+  });
 
-  const updateOcrProgress = (statusText, pct) => {
-    if (statusText) setOcrStatus(statusText);
-    if (typeof pct === 'number') setOcrProgress(pct);
+  const startEdit = item => {
+    setSelectedTier(item.tier);
+    setForm({ ...item, demo: false });
   };
 
-  const applyParsedPages = (pages) => {
-    const { docHeading, items: structured } = parseStructuredPages(pages);
-    if (structured.length === 0) {
-      setErrMsg('Tidak ada poin persyaratan yang dapat diekstrak dari dokumen. Pastikan dokumen berisi daftar persyaratan yang terbaca.');
+  const saveItem = event => {
+    event.preventDefault();
+    const category = form.category.trim();
+    const number = form.number.trim();
+    const text = form.text.trim();
+    if (!category || !number || !text) {
+      notify('Kategori, nomor, dan isi persyaratan wajib diisi.');
       return;
     }
-    const reviewCount = structured.filter(it => it.needsReview).length;
-    if (reviewCount > 0) {
-      setWarnMsg(prev => prev ? `${prev} (${reviewCount} poin ditandai "Perlu diperiksa").` : `${reviewCount} poin memiliki tingkat keyakinan OCR rendah dan ditandai "Perlu diperiksa". Silakan periksa sebelum menyimpan.`);
-    }
-    setPreviewHeading(docHeading || '');
-    setPreview(structured);
-  };
-
-  const applyOcrPagesResult = (ocrRes, sourceLabel) => {
-    const totalLines = ocrRes.pages.reduce((s, p) => s + p.lines.length, 0);
-    if (totalLines === 0) {
-      setErrMsg(`OCR tidak menemukan tulisan yang dapat dibaca pada ${sourceLabel}. Pastikan gambar jelas, tidak buram, dan memiliki kontras yang cukup.`);
+    if (!/^\d+$/.test(number) || Number(number) < 1) {
+      notify('Nomor persyaratan harus berupa bilangan bulat positif.');
       return;
     }
-    if (ocrRes.lowConfPages.length > 0 || ocrRes.avgConfidence < 60) {
-      setWarnMsg(
-        `Sebagian tulisan pada ${sourceLabel} (halaman/bagian ${ocrRes.lowConfPages.join(', ') || 'tertentu'}) kurang jelas terbaca (akurasi OCR ~${ocrRes.avgConfidence}%). Harap periksa hasil pratinjau sebelum menyimpan.`
-      );
+    const duplicate = items.some(item =>
+      item.id !== form.id &&
+      item.group === form.group &&
+      item.tier === form.tier &&
+      item.category.trim().toLocaleLowerCase('id-ID') === category.toLocaleLowerCase('id-ID') &&
+      item.number === number
+    );
+    if (duplicate) {
+      notify('Nomor tersebut sudah digunakan pada kategori dan tingkatan ini.');
+      return;
     }
-    applyParsedPages(ocrRes.pages);
-  };
 
-  const parsePdf = async (file) => {
-    setLoading(true); setErrMsg(''); setWarnMsg(''); setOcrStatus('Membaca struktur halaman PDF...'); setOcrProgress(0);
-    try {
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({data: new Uint8Array(arrayBuffer)}).promise;
-      const textPages = await extractPdfPages(pdf);
-      const totalChars = textPages.reduce((sum, p) => sum + p.lines.map(l => l.text).join('').length, 0);
-
-      if (totalChars >= 20) {
-        applyParsedPages(textPages);
-      } else {
-        // PDF is scanned / image-based -> render each page to canvas and run OCR per page
-        setOcrStatus(`PDF hasil scan terdeteksi (${pdf.numPages} halaman). Menyiapkan gambar untuk OCR...`);
-        const canvases = [];
-        for (let i = 1; i <= pdf.numPages; i++) {
-          setOcrStatus(`Merender halaman PDF ${i} dari ${pdf.numPages}...`);
-          const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 2.5 });
-          const canvas = document.createElement('canvas');
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          const ctx = canvas.getContext('2d');
-          await page.render({ canvasContext: ctx, viewport }).promise;
-          canvases.push(canvas);
-        }
-        const ocrRes = await runOcrPages(canvases, 'halaman', updateOcrProgress);
-        applyOcrPagesResult(ocrRes, 'PDF scan');
-      }
-    } catch(err) {
-      setErrMsg('Gagal membaca file PDF. Pastikan file tidak terproteksi sandi. Error: ' + err.message);
+    const savedItem = {
+      ...form,
+      id: form.id || `sku-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      group: 'Penegak',
+      tier: selectedTier,
+      category,
+      number,
+      text,
+      demo: false,
+    };
+    const next = form.id
+      ? items.map(item => item.id === form.id ? savedItem : item)
+      : [...items, savedItem];
+    if (!onSave(next)) {
+      notify('Perubahan belum disimpan. Periksa pesan penyimpanan localStorage.');
+      return;
     }
-    setLoading(false); setOcrStatus(''); setOcrProgress(0);
+    setForm(null);
+    notify(form.id ? 'Persyaratan SKU diperbarui di browser ini.' : 'Persyaratan SKU ditambahkan di browser ini.');
   };
 
-  const parseDocx = async (file) => {
-    setLoading(true); setErrMsg(''); setWarnMsg(''); setOcrStatus('Membaca dokumen DOCX...'); setOcrProgress(0);
-    try {
-      const mammoth = await import('mammoth');
-      const arrayBuffer = await file.arrayBuffer();
-      const result = await mammoth.extractRawText({arrayBuffer});
-      if (result.value && result.value.trim().length >= 20) {
-        const lines = result.value.split(/\r?\n/).map(t => t.trim()).filter(Boolean).map(t => ({
-          text: t, colNo: '', confidence: 100, needsReview: false
-        }));
-        applyParsedPages([{ page: 1, lines }]);
-      } else {
-        setOcrStatus('Tidak ada teks langsung di DOCX. Mengekstrak gambar hasil scan...');
-        const imageBlobs = await extractImagesFromDocx(arrayBuffer);
-        if (imageBlobs.length === 0) {
-          setErrMsg('Dokumen Word kosong dan tidak mengandung gambar yang dapat dibaca.');
-          setLoading(false); setOcrStatus(''); return;
-        }
-        const ocrRes = await runOcrPages(imageBlobs, 'gambar DOCX', updateOcrProgress);
-        applyOcrPagesResult(ocrRes, 'gambar di dalam DOCX');
-      }
-    } catch(err) {
-      setErrMsg('Gagal membaca file DOCX. Error: ' + err.message);
+  const deleteItem = item => {
+    if (!window.confirm(`Hapus persyaratan nomor ${item.number} dari kategori ${item.category}? Status anggota yang sudah tercatat tidak ikut dihapus.`)) return;
+    if (!onSave(items.filter(entry => entry.id !== item.id))) {
+      notify('Persyaratan belum dihapus. Periksa pesan penyimpanan localStorage.');
+      return;
     }
-    setLoading(false); setOcrStatus(''); setOcrProgress(0);
+    notify('Persyaratan SKU dihapus dari Master Data.');
   };
-
-  const parseImage = async (file) => {
-    setLoading(true); setErrMsg(''); setWarnMsg(''); setOcrStatus('Menyiapkan gambar untuk OCR...'); setOcrProgress(0);
-    try {
-      const ocrRes = await runOcrPages([file], 'gambar', updateOcrProgress);
-      applyOcrPagesResult(ocrRes, 'gambar');
-    } catch(err) {
-      setErrMsg('Gagal membaca tulisan dari gambar. Error: ' + err.message);
-    }
-    setLoading(false); setOcrStatus(''); setOcrProgress(0);
-  };
-
-  const updatePreviewItem = (id, field, value) => {
-    setPreview(prev => prev.map(item => item.id === id ? { ...item, [field]: value, needsReview: field === 'text' ? false : item.needsReview } : item));
-  };
-
-  const updatePreviewGroup = (oldNumber, oldTopic, field, value) => {
-    setPreview(prev => prev.map(item =>
-      (item.number === oldNumber && (item.topic || 'Persyaratan') === oldTopic)
-        ? { ...item, [field]: value }
-        : item
-    ));
-  };
-
-  const removePreviewItem = (id) => {
-    setPreview(prev => prev.filter(item => item.id !== id));
-  };
-
-  const removePreviewGroup = (number, topic) => {
-    setPreview(prev => prev.filter(item => !(item.number === number && (item.topic || 'Persyaratan') === topic)));
-  };
-
-  const movePreviewItem = (id, direction) => {
-    setPreview(prev => {
-      const idx = prev.findIndex(item => item.id === id);
-      const target = idx + direction;
-      if (idx < 0 || target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(idx, 1);
-      next.splice(target, 0, moved);
-      return next;
-    });
-  };
-
-  const handleFile = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setPreview(null); setErrMsg(''); setWarnMsg('');
-    const lower = file.name.toLowerCase();
-    if (lower.endsWith('.pdf')) parsePdf(file);
-    else if (lower.endsWith('.docx')) parseDocx(file);
-    else if (/\.(jpe?g|png)$/.test(lower) || ['image/jpeg','image/png'].includes(file.type)) parseImage(file);
-    else { setErrMsg('Format tidak didukung. Gunakan file PDF, DOCX, JPG, atau PNG.'); }
-    e.target.value='';
-  };
-
-  const confirmPreview = () => {
-    setItems(preview);
-    setPreview(null);
-    notify(`${preview.length} poin berhasil disimpan sebagai daftar ${docType.toUpperCase()}`);
-  };
-
-  const toggleCheck = (itemId) => {
-    if(!selectedMemberId) return;
-    const updated = checklist.map(c=>c.id===itemId?{...c,done:!c.done}:c);
-    setChecklist(Number(selectedMemberId), docType, updated);
-  };
-
-  const setCatatan = (itemId, catatan) => {
-    if(!selectedMemberId) return;
-    const updated = checklist.map(c=>c.id===itemId?{...c,catatan}:c);
-    setChecklist(Number(selectedMemberId), docType, updated);
-  };
-
-  // When items change and member is selected, initialize checklist
-  const initChecklist = useCallback(() => {
-    if(!selectedMemberId || items.length===0) return;
-    const existing = getChecklist(Number(selectedMemberId), docType);
-    // Merge existing status with current items
-    const merged = items.map(item=>{
-      const ex = existing.find(e=>e.id===item.id);
-      return { ...item, done: ex?.done||false, catatan: ex?.catatan||'' };
-    });
-    setChecklist(Number(selectedMemberId), docType, merged);
-  }, [selectedMemberId, items, docType]);
-
-  const handleMemberChange = (e) => {
-    setSelectedMemberId(e.target.value);
-    // Auto-init checklist
-    if(e.target.value && items.length>0){
-      const memberId = Number(e.target.value);
-      const existing = getChecklist(memberId, docType);
-      const merged = items.map(item=>{
-        const ex = existing.find(ee=>ee.id===item.id);
-        return {...item, done:ex?.done||false, catatan:ex?.catatan||''};
-      });
-      setChecklist(memberId, docType, merged);
-    }
-  };
-
-  const doneCount = checklist.filter(c=>c.done).length;
 
   return (
     <div className="doc-upload-panel">
-      {/* Upload Zone */}
-      <div className="panel upload-zone-card">
+      <section className="panel upload-zone-card">
         <div className="upload-zone-header">
           <div>
-            <h3>{title}</h3>
-            <p>{subtitle}</p>
+            <h3>Master Data SKU Penegak</h3>
+            <p>Kelola persyaratan secara manual. Data disimpan pada localStorage browser ini.</p>
           </div>
-          {items.length > 0 && role!=='Anggota' && (
-            <button className="btn btn-danger" style={{fontSize:11}} onClick={()=>{if(window.confirm('Hapus semua poin '+docType.toUpperCase()+'?'))setItems([])}}>
-              <Trash2 size={14}/> Hapus Dokumen
-            </button>
-          )}
+          <Button icon={Plus} onClick={startAdd}>Tambah Persyaratan</Button>
+        </div>
+        {storageError && <div className="upload-error"><AlertCircle size={16}/><span>{storageError}</span></div>}
+        <div className="sku-master-controls">
+          <label>
+            Golongan
+            <select className="filter-select" value="Penegak" onChange={()=>{}}>
+              <option value="Penegak">Penegak</option>
+            </select>
+          </label>
+          <label>
+            Tingkatan
+            <select className="filter-select" value={selectedTier} onChange={event=>setSelectedTier(event.target.value)}>
+              {SKU_TIERS.map(tier=><option key={tier} value={tier}>{tier}</option>)}
+            </select>
+          </label>
+          <span className="sku-demo-note">Data demo bukan persyaratan SKU resmi</span>
         </div>
 
-        {role !== 'Anggota' && (
-          <>
-            <div className="upload-drop-zone" onClick={()=>fileRef.current?.click()}>
-              <input ref={fileRef} type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,image/jpeg,image/png" style={{display:'none'}} onChange={handleFile}/>
-              <Upload size={28}/>
-              <strong>Klik untuk memilih file PDF, DOCX, JPG, atau PNG</strong>
-              <span>Mendukung dokumen teks maupun hasil scan (otomatis diproses dengan OCR) menjadi daftar checklist</span>
-            </div>
-            {loading && (
-              <div className="upload-loading-box">
-                <div className="upload-loading">
-                  <div className="spinner"/>
-                  <span>{ocrStatus || 'Membaca dokumen...'}</span>
-                </div>
-                {ocrProgress > 0 && (
-                  <div className="ocr-progress-bar">
-                    <div style={{width:`${ocrProgress}%`}}/>
-                  </div>
-                )}
-              </div>
-            )}
-            {warnMsg && <div className="upload-warning"><CircleAlert size={16}/><span>{warnMsg}</span></div>}
-            {errMsg  && <div className="upload-error"><AlertCircle size={16}/><span>{errMsg}</span></div>}
-          </>
-        )}
-
-        {/* Preview before confirm (grouped, editable & reorderable) */}
-        {preview && (
-          <div className="upload-preview">
-            <div className="upload-preview-header">
-              {previewHeading && <div className="preview-doc-title-badge">{previewHeading}</div>}
+        {form && (
+          <form className="panel sku-master-form" onSubmit={saveItem}>
+            <div className="panel-heading">
               <div>
-                <strong>Pratinjau Hasil Ekstraksi — {preview.length} persyaratan</strong>
-                <p>Periksa, koreksi teks/materi, hapus duplikat atau urutkan poin sebelum menyimpan ke daftar penilaian.</p>
+                <h3>{form.id ? 'Edit Persyaratan' : 'Tambah Persyaratan'}</h3>
+                <p>Golongan Penegak · Tingkat {selectedTier}</p>
               </div>
             </div>
-            <div className="checklist-preview-list">
-              {Object.entries(
-                preview.reduce((acc, item) => {
-                  const key = `${item.number || ''}||${item.topic || 'Persyaratan'}`;
-                  if (!acc[key]) acc[key] = { number: item.number, topic: item.topic || 'Persyaratan', rows: [] };
-                  acc[key].rows.push(item);
-                  return acc;
-                }, {})
-              ).map(([groupKey, group]) => (
-                <div className="preview-group" key={groupKey}>
-                  <div className="preview-group-head">
-                    <input
-                      type="text"
-                      className="preview-num-input"
-                      value={group.number}
-                      aria-label="Nomor materi"
-                      title="Edit nomor materi"
-                      onChange={e => updatePreviewGroup(group.number, group.topic, 'number', e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      className="preview-topic-input"
-                      value={group.topic}
-                      aria-label="Nama bidang atau materi"
-                      title="Edit nama materi"
-                      onChange={e => updatePreviewGroup(group.number, group.topic, 'topic', e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="preview-item-del"
-                      title="Hapus seluruh kelompok ini"
-                      onClick={() => removePreviewGroup(group.number, group.topic)}
-                    >
-                      <Trash2 size={13}/>
-                    </button>
-                  </div>
-                  <div className="preview-group-items">
-                    {group.rows.map(item => {
-                      const flatIndex = preview.findIndex(p => p.id === item.id);
-                      return (
-                        <div className="checklist-preview-item editable" key={item.id}>
-                          <span className="item-bullet">-</span>
-                          <input
-                            type="text"
-                            className="preview-item-input"
-                            value={item.text}
-                            aria-label="Teks persyaratan"
-                            onChange={e => updatePreviewItem(item.id, 'text', e.target.value)}
-                          />
-                          {item.needsReview && <span className="preview-review-badge">Perlu diperiksa</span>}
-                          <div className="preview-item-controls">
-                            <button
-                              type="button"
-                              className="preview-item-btn"
-                              title="Geser ke atas"
-                              disabled={flatIndex <= 0}
-                              onClick={() => movePreviewItem(item.id, -1)}
-                            >↑</button>
-                            <button
-                              type="button"
-                              className="preview-item-btn"
-                              title="Geser ke bawah"
-                              disabled={flatIndex >= preview.length - 1}
-                              onClick={() => movePreviewItem(item.id, 1)}
-                            >↓</button>
-                            <button
-                              type="button"
-                              className="preview-item-del"
-                              title="Hapus baris ini"
-                              onClick={() => removePreviewItem(item.id)}
-                            >
-                              <Trash2 size={13}/>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+            <div className="form-grid">
+              <label>
+                Golongan
+                <select className="filter-select" value="Penegak" onChange={()=>{}}>
+                  <option value="Penegak">Penegak</option>
+                </select>
+              </label>
+              <label>
+                Tingkatan
+                <select className="filter-select" value={selectedTier} onChange={event=>setSelectedTier(event.target.value)}>
+                  {SKU_TIERS.map(tier=><option key={tier} value={tier}>{tier}</option>)}
+                </select>
+              </label>
+              <label>
+                Kategori
+                <input className="filter-select" value={form.category} onChange={event=>setForm(current=>({...current,category:event.target.value}))} required/>
+              </label>
+              <label>
+                Nomor persyaratan
+                <input className="filter-select" type="number" min="1" step="1" value={form.number} onChange={event=>setForm(current=>({...current,number:event.target.value}))} required/>
+              </label>
+              <label className="full">
+                Isi persyaratan
+                <textarea className="sku-requirement-textarea" rows="3" value={form.text} onChange={event=>setForm(current=>({...current,text:event.target.value}))} required/>
+              </label>
             </div>
-            <div className="upload-preview-actions">
-              <Button variant="secondary" onClick={()=>{setPreview(null);setPreviewHeading('');}}>Batalkan</Button>
-              <Button icon={CheckCircle2} disabled={preview.length===0} onClick={confirmPreview}>Konfirmasi & Simpan ({preview.length} poin)</Button>
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={()=>setForm(null)}>Batal</Button>
+              <Button type="submit" icon={CheckCircle2}>{form.id ? 'Simpan Perubahan' : 'Simpan Persyaratan'}</Button>
             </div>
-          </div>
+          </form>
         )}
+      </section>
 
-        {items.length === 0 && !preview && !loading && (
-          <div className="photo-empty" style={{paddingBottom:28}}>
-            <FileText size={32}/>
-            <strong>Belum ada dokumen {docType.toUpperCase()}</strong>
-            <span>{role!=='Anggota'?`Upload dokumen ${docType.toUpperCase()} dalam format PDF atau DOCX untuk memulai penilaian.`:'Pembina belum mengupload dokumen penilaian ini.'}</span>
+      <section className="panel table-panel">
+        <div className="panel-heading inner-heading">
+          <div>
+            <h3>Persyaratan Penegak {selectedTier}</h3>
+            <p>{tierItems.length} persyaratan pada Master Data</p>
           </div>
-        )}
-
-        {items.length > 0 && (
-          <div className="upload-info-bar">
-            <CheckCircle2 size={15}/> {items.length} poin {docType.toUpperCase()} tersedia
-          </div>
-        )}
-      </div>
-
-      {/* Checklist Panel */}
-      {items.length > 0 && (
-        <div className="panel checklist-panel">
-          <div className="panel-heading inner-heading">
-            <div>
-              <h3>Checklist Penilaian Anggota</h3>
-              <p>Pilih anggota lalu tandai poin yang sudah tercapai</p>
-            </div>
-            {selectedMember && (
-              <button className="btn btn-secondary" style={{fontSize:11}} onClick={()=>onPrint(selectedMember)}>
-                <Printer size={14}/> Cetak Dokumen
-              </button>
-            )}
-          </div>
-
-          <div style={{padding:'0 18px 14px'}}>
-            <label style={{fontSize:11,fontWeight:700,color:'#61695c',display:'grid',gap:6}}>
-              Pilih Anggota
-              <select className="filter-select" value={selectedMemberId} onChange={handleMemberChange} style={{maxWidth:280}}>
-                <option value="">— Pilih anggota —</option>
-                {members.map(m=><option key={m.id} value={m.id}>{m.name} · {m.team}</option>)}
-              </select>
-            </label>
-          </div>
-
-          {selectedMemberId && checklist.length > 0 && (
-            <>
-              <div className="checklist-progress-bar-wrap">
-                <div className="checklist-progress-bar">
-                  <div style={{width:`${Math.round(doneCount/checklist.length*100)}%`}}/>
-                </div>
-                <span>{doneCount}/{checklist.length} poin tercapai ({Math.round(doneCount/checklist.length*100)}%)</span>
-              </div>
-              <div className="checklist-list">
-                {Object.entries(
-                  checklist.reduce((acc, item) => {
-                    const key = `${item.number || ''}||${item.topic || 'Persyaratan'}`;
-                    if (!acc[key]) acc[key] = { number: item.number, topic: item.topic || 'Persyaratan', rows: [] };
-                    acc[key].rows.push(item);
-                    return acc;
-                  }, {})
-                ).map(([groupKey, group]) => (
-                  <div className="checklist-group" key={groupKey}>
-                    <div className="checklist-group-header">
-                      <span className="preview-group-badge">Nomor {group.number || '—'}</span>
-                      <strong>{group.topic}</strong>
-                    </div>
-                    {group.rows.map(item => (
-                      <div className={`checklist-item${item.done?' done':''}`} key={item.id}>
-                        <input type="checkbox" id={`chk-${docType}-${item.id}`} checked={item.done}
-                          onChange={()=>toggleCheck(item.id)} disabled={role==='Anggota'}/>
-                        <label htmlFor={`chk-${docType}-${item.id}`}>
-                          <span className="ci-num">-</span>
-                          <span className="ci-text">{item.text}</span>
-                        </label>
-                        {role!=='Anggota' && (
-                          <input
-                            type="text"
-                            className="ci-catatan"
-                            placeholder="Catatan pembina..."
-                            value={item.catatan||''}
-                            onChange={e=>setCatatan(item.id, e.target.value)}
-                          />
-                        )}
+        </div>
+        {tierItems.length > 0 ? (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>KATEGORI</th><th>NO.</th><th>ISI PERSYARATAN</th><th>AKSI</th></tr></thead>
+              <tbody>
+                {tierItems.map(item=>(
+                  <tr key={item.id}>
+                    <td><strong>{item.category}</strong>{item.demo&&<small className="sku-demo-badge">Data demo</small>}</td>
+                    <td>{item.number}</td>
+                    <td className="sku-requirement-cell">{item.text}</td>
+                    <td>
+                      <div className="row-actions">
+                        <button className="icon-button" aria-label={`Edit persyaratan ${item.number}`} onClick={()=>startEdit(item)}><Pencil size={14}/></button>
+                        <button className="icon-button" aria-label={`Hapus persyaratan ${item.number}`} onClick={()=>deleteItem(item)}><Trash2 size={14}/></button>
                       </div>
-                    ))}
-                  </div>
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </>
-          )}
-          {selectedMemberId && checklist.length===0 && items.length>0 && (
-            <div style={{padding:'0 18px 18px'}}>
-              <button className="btn btn-primary" style={{fontSize:11}} onClick={()=>handleMemberChange({target:{value:selectedMemberId}})}>
-                <ListChecks size={14}/> Muat Checklist untuk Anggota Ini
-              </button>
-            </div>
-          )}
-          {!selectedMemberId && (
-            <div className="photo-empty" style={{paddingBottom:28}}>
-              <Users size={28}/>
-              <strong>Pilih anggota terlebih dahulu</strong>
-              <span>Gunakan dropdown di atas untuk memilih anggota yang akan dinilai.</span>
-            </div>
-          )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <Empty title="Belum ada persyaratan" text={`Tambahkan persyaratan untuk Penegak ${selectedTier}.`}/>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SkuAssessmentPanel({items, members, role, progressData, storageError, onStatusChange, onOpenMaster, onPrint, notify}) {
+  const [selectedTier, setSelectedTier] = useState(SKU_TIERS[0]);
+  const [selectedMemberId, setSelectedMemberId] = useState(() => role === 'Anggota' ? String(members[0]?.id || '') : '');
+  const selectedMember = members.find(member=>member.id===Number(selectedMemberId));
+  const tierItems = items
+    .filter(item => item.group === 'Penegak' && item.tier === selectedTier)
+    .sort((a, b) => a.category.localeCompare(b.category, 'id') || Number(a.number) - Number(b.number));
+  const memberProgress = progressData[Number(selectedMemberId)] || {};
+  const achievedCount = tierItems.filter(item=>memberProgress[item.id]?.status==='Tercapai').length;
+  const groupedItems = tierItems.reduce((groups, item) => {
+    if (!groups[item.category]) groups[item.category] = [];
+    groups[item.category].push(item);
+    return groups;
+  }, {});
+
+  const updateStatus = (item, status) => {
+    if (onStatusChange(Number(selectedMemberId), item.id, status)) {
+      notify(`Status SKU nomor ${item.number} diperbarui secara lokal.`);
+    }
+  };
+
+  return (
+    <div className="doc-upload-panel">
+      <section className="panel upload-zone-card">
+        <div className="upload-zone-header">
+          <div>
+            <h3>Penilaian SKU Penegak</h3>
+            <p>Pilih tingkat dan anggota. Status tiap persyaratan disimpan terpisah per anggota.</p>
+          </div>
+          {selectedMember&&<Button icon={Printer} variant="secondary" onClick={()=>onPrint(selectedMember,selectedTier)}>Cetak</Button>}
+        </div>
+        {storageError && <div className="upload-error"><AlertCircle size={16}/><span>{storageError}</span></div>}
+        <div className="sku-master-controls">
+          <label>
+            Golongan
+            <select className="filter-select" value="Penegak" onChange={()=>{}}><option value="Penegak">Penegak</option></select>
+          </label>
+          <label>
+            Tingkatan
+            <select className="filter-select" value={selectedTier} onChange={event=>setSelectedTier(event.target.value)}>
+              {SKU_TIERS.map(tier=><option key={tier} value={tier}>{tier}</option>)}
+            </select>
+          </label>
+          <label>
+            Anggota
+            <select className="filter-select" value={selectedMemberId} onChange={event=>setSelectedMemberId(event.target.value)} disabled={role==='Anggota'}>
+              <option value="">— Pilih anggota —</option>
+              {members.map(member=><option key={member.id} value={member.id}>{member.name} · {member.team}</option>)}
+            </select>
+          </label>
+        </div>
+        {selectedMember&&tierItems.length>0&&(
+          <div className="sku-progress-summary">
+            <strong>{achievedCount}/{tierItems.length} tercapai</strong>
+            <div className="checklist-progress-bar"><div style={{width:`${Math.round(achievedCount/tierItems.length*100)}%`}}/></div>
+            <span>{selectedMember.name} · Penegak {selectedTier}</span>
+          </div>
+        )}
+      </section>
+
+      {!selectedMemberId && role!=='Anggota' && (
+        <div className="photo-empty"><Users size={28}/><strong>Pilih anggota</strong><span>Pilih anggota untuk melihat dan menilai persyaratan SKU.</span></div>
+      )}
+      {selectedMemberId&&tierItems.length===0&&(
+        <div className="photo-empty">
+          <FileText size={28}/>
+          <strong>Master SKU {selectedTier} belum tersedia</strong>
+          <span>{role==='Admin'?'Tambahkan persyaratan pada Master Data SKU terlebih dahulu.':'Admin belum menambahkan persyaratan untuk tingkat ini.'}</span>
+          {role==='Admin'&&<Button onClick={onOpenMaster}>Buka Master Data SKU</Button>}
         </div>
       )}
+      {selectedMember&&tierItems.length>0&&Object.entries(groupedItems).map(([category, categoryItems])=>(
+        <section className="panel sku-assessment-section" key={category}>
+          <div className="checklist-group-header"><strong>{category}</strong><span>Penegak {selectedTier}</span></div>
+          <div className="sku-assessment-list">
+            {categoryItems.map(item=>{
+              const status=memberProgress[item.id]?.status||'Belum dinilai';
+              return (
+                <div className="sku-assessment-row" key={item.id}>
+                  <span className="preview-group-badge">{item.number}</span>
+                  <p>{item.text}{item.demo&&<small className="sku-demo-badge">Data demo</small>}</p>
+                  <select
+                    className="filter-select"
+                    aria-label={`Status persyaratan ${item.number} untuk ${selectedMember.name}`}
+                    value={status}
+                    disabled={role!=='Admin'}
+                    onChange={event=>updateStatus(item,event.target.value)}
+                  >
+                    {SKU_PROGRESS_STATUSES.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
 
 // ── Print Document Selector ───────────────────────────────────────────────
-function PrintDocumentSelector({members,assessments,skuItems,skkItems,garudaItems,getChecklist,notify}) {
+function PrintDocumentSelector({members,assessments,skuItems,skuProgressData,skkItems,skkProgressData,garudaItems,garudaProgressData}) {
   const [selMember, setSelMember] = useState('');
   const [selType,   setSelType]   = useState('sku');
+  const [selTier,   setSelTier]   = useState(SKU_TIERS[0]);
   const member = members.find(m=>m.id===Number(selMember));
   const assessment = assessments.find(a=>a.name===member?.name);
-  const items = selType==='sku'?skuItems:selType==='skk'?skkItems:garudaItems;
-  const checklist = getChecklist(Number(selMember), selType);
+  const progressData = selType==='sku' ? skuProgressData : selType==='skk' ? skkProgressData : garudaProgressData;
+  const items = selType==='sku'
+    ? skuItems.filter(item=>item.tier===selTier).map(item=>({...item,topic:item.category,tier:`${item.group} ${item.tier}`}))
+    : (selType==='skk'?skkItems:garudaItems).map(item=>({...item,topic:item.category}));
+  const checklist = getProgressChecklist(Number(selMember), items, progressData);
 
   return (
     <div className="doc-upload-panel">
@@ -1717,6 +1661,11 @@ function PrintDocumentSelector({members,assessments,skuItems,skkItems,garudaItem
               <option value="garuda">Pramuka Garuda</option>
             </select>
           </label>
+          {selType==='sku'&&<label>Tingkatan SKU
+            <select className="filter-select" value={selTier} onChange={e=>setSelTier(e.target.value)}>
+              {SKU_TIERS.map(tier=><option key={tier} value={tier}>Penegak {tier}</option>)}
+            </select>
+          </label>}
         </div>
         {member && (
           <div style={{marginTop:16,display:'flex',gap:10}}>
@@ -1739,6 +1688,7 @@ function PrintDocumentSelector({members,assessments,skuItems,skkItems,garudaItem
                 items={items}
                 checklist={checklist}
                 docType={selType}
+                tier={selType==='sku'?`Penegak ${selTier}`:''}
               />
             </div>
           </div>
@@ -1756,7 +1706,7 @@ function PrintDocumentSelector({members,assessments,skuItems,skkItems,garudaItem
 }
 
 // ── Assessment Print Document ─────────────────────────────────────────────
-function AssessmentDocument({member, assessment, items, checklist, docType}) {
+function AssessmentDocument({member, assessment, items, checklist, docType, tier}) {
   const docTypeLabel = docType==='sku'?'SKU (Syarat Kecakapan Umum)':docType==='skk'?'SKK (Syarat Kecakapan Khusus)':'Pramuka Garuda';
   const docTitle = docType==='garuda'?'LEMBAR PENILAIAN PRAMUKA GARUDA':`LEMBAR PENILAIAN ${docType.toUpperCase()} DAN PENCAPAIAN`;
 
@@ -1786,7 +1736,7 @@ function AssessmentDocument({member, assessment, items, checklist, docType}) {
 
       <div className="doc-divider"/>
       <div className="doc-title">{docTitle}</div>
-      <div className="doc-subtitle">{docTypeLabel}</div>
+      <div className="doc-subtitle">{docType==='sku'?`${docTypeLabel} ${tier}`:docTypeLabel}</div>
       <div className="doc-divider doc-divider-thin"/>
 
       {/* Member Info */}
@@ -1814,7 +1764,7 @@ function AssessmentDocument({member, assessment, items, checklist, docType}) {
         <thead>
           <tr>
             <th style={{width:'7%'}}>No.</th>
-            <th style={{width:'20%'}}>Bidang / Materi</th>
+            <th style={{width:'20%'}}>Tingkat / Kategori</th>
             <th style={{width:'38%'}}>Daftar Persyaratan {docTypeLabel}</th>
             <th style={{width:'13%'}}>Status</th>
             <th style={{width:'22%'}}>Catatan Pembina</th>
@@ -1822,17 +1772,19 @@ function AssessmentDocument({member, assessment, items, checklist, docType}) {
         </thead>
         <tbody>
           {items.length === 0 && (
-            <tr><td colSpan={5} style={{textAlign:'center',color:'#888',padding:'20px'}}>Belum ada dokumen {docType.toUpperCase()} yang diunggah.</td></tr>
+            <tr><td colSpan={5} style={{textAlign:'center',color:'#888',padding:'20px'}}>
+              {docType==='sku'?`Belum ada persyaratan Master SKU ${tier || `Penegak ${SKU_TIERS[0]}`}.`:`Belum ada persyaratan Master Data ${docType.toUpperCase()}.`}
+            </td></tr>
           )}
-          {items.map((item,i)=>{
+          {items.map(item=>{
             const cl = checklist.find(c=>c.id===item.id);
             return (
               <tr key={item.id}>
-                <td style={{textAlign:'center'}}>{item.number || (i+1)}</td>
-                <td><strong>{item.topic || '—'}</strong></td>
+                <td style={{textAlign:'center'}}>{item.number || '—'}</td>
+                <td>{docType==='sku'&&<><small>{item.tier || 'Penegak'}</small><br/></>}<strong>{item.topic || '—'}</strong></td>
                 <td>- {item.text}</td>
                 <td style={{textAlign:'center'}}>
-                  {cl?.done ? <span className="doc-status-done">✓ Tercapai</span> : <span className="doc-status-no">○ Belum</span>}
+                  <span className={cl?.status==='Tercapai'?'doc-status-done':'doc-status-no'}>{cl?.status||'Belum dinilai'}</span>
                 </td>
                 <td>{cl?.catatan || ''}</td>
               </tr>

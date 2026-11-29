@@ -29,6 +29,9 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 - Absensi: hadir, izin, sakit, alpa; riwayat dan persentase.
 - Kegiatan: Persami, perkemahan, lomba, peserta, foto placeholder/dummy, riwayat.
 - Penilaian: keterampilan, materi, SKU, SKK, rekap perkembangan.
+- Master Data kecakapan: Admin memasukkan persyaratan SKU Penegak Bantara, SKU Penegak Laksana, SKK, dan Pramuka Garuda secara manual; setiap jenis memiliki pengelompokan master tersendiri.
+- Penilaian SKU, SKK, dan Pramuka Garuda membaca persyaratan dari master dan menyimpan status secara terpisah per anggota.
+- Penyimpanan browser lokal untuk seluruh master kecakapan dan status pencapaian agar data prototipe bertahan setelah halaman dimuat ulang.
 - Laporan: anggota, absensi, kegiatan, penilaian; tampilan cetak browser.
 - Pengumuman: daftar dan simulasi pembuatan.
 - Data dummy lokal, interaksi UI, responsive layout.
@@ -36,6 +39,7 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 ### Tidak termasuk
 - Backend, REST API, database, autentikasi produksi.
 - Penyimpanan file ke server atau upload permanen.
+- Sinkronisasi data browser lokal, persistensi produksi, atau jaminan pencadangan.
 - Pengiriman notifikasi WhatsApp/email.
 - Pembuatan PDF server-side.
 - Integrasi layanan pihak ketiga.
@@ -49,6 +53,9 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 - **FR-04 Absensi:** hadir/izin/sakit/alpa, filter tanggal/regu/anggota, riwayat, persentase otomatis dari data dummy.
 - **FR-05 Kegiatan:** tanggal, tempat, deskripsi, peserta, dokumentasi dummy, status mendatang/selesai.
 - **FR-06 Penilaian:** nilai keterampilan dan materi, pencapaian SKU/SKK, perkembangan dan rekap.
+- **FR-06a Master Data SKU:** Admin dapat melihat, menambah, mengedit, dan menghapus persyaratan berdasarkan golongan Penegak, tingkatan Bantara/Laksana, kategori, nomor, dan isi. Penilaian anggota membaca butir dari master tanpa menghapusnya.
+- **FR-06b Master Data SKK/Garuda:** Admin dapat melihat, menambah, mengedit, dan menghapus persyaratan SKK serta Pramuka Garuda secara manual. Setiap master dikelompokkan terpisah berdasarkan kategori, nomor, dan isi; tidak ada OCR atau ekstraksi otomatis dari PDF.
+- **FR-06c Status Kecakapan:** Admin dapat menandai status pencapaian per butir SKU, SKK, dan Pramuka Garuda untuk setiap anggota. Master dan status disimpan terpisah per jenis dokumen dan per anggota pada localStorage browser; data tidak tersinkron antarperangkat dan bukan penyimpanan produksi.
 - **FR-07 Laporan:** rekap anggota, absensi, kegiatan, penilaian; filter periode dan print browser sebagai simulasi ekspor.
 - **FR-08 Pengumuman:** pengumuman terbaru, perubahan jadwal, perlengkapan yang dibawa; pembuatan/edit demo untuk Admin.
 
@@ -74,7 +81,7 @@ Melihat jadwal, absensi pribadi, informasi kegiatan, pengumuman, dan perkembanga
 5. Anggota hanya dapat melihat data absensi dan penilaian miliknya; jadwal/pengumuman tetap informasi bersama.
 6. Delapan kelompok fitur punya halaman/area UI.
 7. Aksi demo yang disediakan merespons dan mengubah state lokal.
-8. Tidak ada backend/API/database atau penyimpanan persisten.
+8. Tidak ada backend/API/database atau OCR/ekstraksi dokumen untuk persyaratan; seluruh persyaratan SKU, SKK, dan Pramuka Garuda dimasukkan manual dan master/status prototipe disimpan di localStorage browser, tanpa klaim persistensi produksi.
 9. Layout tetap usable pada viewport desktop dan mobile.
 10. Tombol utama tidak inert; aksi yang belum diimplementasikan diberi keterangan.
 11. Dokumen dan implementasi mengikuti SOT.

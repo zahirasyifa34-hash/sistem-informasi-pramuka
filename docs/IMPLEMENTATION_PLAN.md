@@ -1,7 +1,7 @@
 # IMPLEMENTATION_PLAN.md — UI Implementation Plan
 
 ## 1. Prinsip
-Implementasi hanya front-end React + Vite, data dummy lokal, tanpa backend/API/database. SOT menjadi acuan utama. Kerjakan dalam irisan kecil dan verifikasi setiap fase.
+Implementasi hanya front-end React + Vite, data dummy lokal, tanpa backend/API/database. Master Data SKU, SKK, Pramuka Garuda, dan status pencapaian masing-masing boleh disimpan di localStorage browser khusus prototipe; data tidak tersinkron dan bukan persistensi produksi. Persyaratan dimasukkan manual, tanpa OCR atau ekstraksi otomatis dokumen. SOT menjadi acuan utama. Kerjakan dalam irisan kecil dan verifikasi setiap fase.
 
 ## 2. Stack
 - React + Vite
@@ -66,6 +66,9 @@ Struktur dapat disederhanakan bila sesuai, tanpa menghilangkan pemisahan data, k
 ### Step 5 — Kegiatan dan Penilaian
 - Kartu/daftar kegiatan dan dokumentasi placeholder.
 - Rekap penilaian, SKU/SKK, indikator progres; akun Anggota hanya melihat penilaian miliknya.
+- Master Data manual untuk SKU Penegak Bantara/Laksana, SKK, dan Pramuka Garuda; persyaratan dikelompokkan sesuai jenis dokumen.
+- Simpan setiap Master Data dan status pencapaian secara lokal di browser, terpisah per jenis dokumen dan per anggota; jangan menghapus master ketika status anggota diubah.
+- Nonaktifkan OCR/ekstraksi otomatis untuk seluruh persyaratan kecakapan.
 
 ### Step 6 — Laporan dan Pengumuman
 - Filter laporan dan tampilan print browser.
@@ -81,12 +84,12 @@ Struktur dapat disederhanakan bila sesuai, tanpa menghilangkan pemisahan data, k
 - Tidak ada error runtime yang diketahui pada alur utama.
 - Setiap item navigasi utama membuka konten yang sesuai.
 - Interaksi yang disediakan benar-benar bekerja pada state lokal.
-- Tidak ada klaim backend/persistensi.
+- Tidak ada backend/API/database/OCR persyaratan atau klaim persistensi produksi; master dan status kecakapan prototipe bertahan melalui localStorage browser.
 - Layout diuji pada desktop dan mobile.
 - Semua perubahan mengikuti PRD dan UI-GUIDELINE.
 
 ## 6. Risiko dan Batas
-- State lokal akan hilang saat reload.
+- Master dan status SKU, SKK, serta Pramuka Garuda pada localStorage hanya tersedia di browser/perangkat yang sama; menghapus data browser akan menghapusnya dan tidak ada sinkronisasi/pencadangan.
 - Login demo bukan sistem keamanan.
 - Foto adalah placeholder/dummy.
 - Cetak PDF bergantung pada dialog print browser.

@@ -331,6 +331,27 @@ tbody tr:hover{background:#fdfdf9}
 .mini-progress.sku span{background:#e7c334}
 .mini-progress.skk span{background:#8a77bd}
 
+/* ── SKU Master Data ───────────────────────────────────────────────── */
+.sku-master-controls{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));align-items:end;gap:12px;margin:14px 0}
+.competency-assessment-controls{grid-template-columns:minmax(220px,360px) minmax(0,1fr)}
+.sku-master-controls label{display:grid;gap:6px;color:#61695c;font-size:11px;font-weight:700}
+.sku-demo-note{font-size:10px;color:#8a6b13;background:#fff8df;border:1px solid #f0df9e;border-radius:7px;padding:8px 10px}
+.sku-master-form{padding:18px;margin-top:14px}
+.sku-requirement-textarea{width:100%;resize:vertical;border:1px solid #e3e6de;border-radius:8px;padding:10px 12px;color:#3c4539;background:#fff;font-size:12px;line-height:1.55}
+.sku-demo-badge{display:inline-block;margin:4px 0 0 7px;padding:2px 6px;border-radius:5px;background:#fff3cd;color:#80630d;font-size:9px;font-weight:700}
+.sku-requirement-cell{min-width:280px;white-space:normal;line-height:1.55}
+.sku-progress-summary{display:flex;align-items:center;gap:12px;margin-top:14px;color:#53634e;font-size:11px}
+.sku-progress-summary .checklist-progress-bar{height:7px}
+.sku-assessment-section{overflow:hidden}
+.sku-assessment-list{display:grid}
+.sku-assessment-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(155px,190px);align-items:start;gap:12px;padding:14px 18px;border-bottom:1px solid #f0f1ec}
+.sku-assessment-row:last-child{border-bottom:0}
+.sku-assessment-row p{margin:2px 0 0;color:#424d3e;font-size:12px;line-height:1.55}
+.sku-assessment-row .filter-select{font-size:11px}
+.sku-assessment-row .sku-demo-badge{display:table;margin-left:0}
+.sku-assessment-section .checklist-group-header{justify-content:space-between}
+.sku-assessment-section .checklist-group-header span{font-size:10px;color:#829078}
+
 /* ── Document Upload Panel ─────────────────────────────────────────── */
 .doc-upload-panel{display:grid;gap:16px}
 .upload-zone-card{padding:20px}
@@ -365,11 +386,13 @@ tbody tr:hover{background:#fdfdf9}
 .preview-topic-input{flex:1;min-width:0;border:1px solid transparent;background:transparent;font-weight:800;font-size:12px;color:#2c3d24;padding:3px 6px;border-radius:5px}
 .preview-topic-input:hover,.preview-topic-input:focus{background:#fff;border-color:#d8bf44;outline:none}
 .preview-num-input{width:54px;border:1px solid #eed258;background:#fff1b7;color:#574810;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;text-align:center}
+.preview-tier-select{max-width:170px;border:1px solid #e0e6d9;border-radius:6px;padding:5px 7px;background:#fff;color:#43523c;font-size:10px;font-weight:700}
 .preview-review-badge{background:#fff3cd;color:#856404;border:1px solid #ffe08a;border-radius:5px;padding:2px 6px;font-size:9px;font-weight:700;white-space:nowrap}
 .preview-item-controls{display:flex;align-items:center;gap:2px;flex:none}
 .preview-item-btn{border:0;background:transparent;color:#7b8577;width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:700}
 .preview-item-btn:hover:not(:disabled){background:#eef3e6;color:#2e4524}
 .preview-item-btn:disabled{opacity:.3;cursor:not-allowed}
+.preview-merge-btn{font-size:16px}
 .preview-group-badge{background:#fff1b7;color:#574810;border:1px solid #eed258;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:800;white-space:nowrap}
 .preview-group-items{display:grid;gap:6px;padding:10px 12px}
 .checklist-preview-item{display:flex;align-items:center;gap:8px;font-size:11px;color:#424d3e;padding:6px 9px;background:#fafbf8;border-radius:7px;border:1px solid #ebeee6}
@@ -652,6 +675,16 @@ tbody tr:hover{background:#fdfdf9}
   .ci-catatan{width:100%}
   .checklist-item{grid-template-columns:auto 1fr;gap:8px}
   .checklist-item .ci-catatan{grid-column:1/-1}
+  .preview-group-head{flex-wrap:wrap}
+  .preview-topic-input{flex:1 1 45%}
+  .preview-tier-select{max-width:none;flex:1 1 45%}
+  .checklist-preview-item{flex-wrap:wrap}
+  .preview-item-input{flex:1 1 calc(100% - 35px)}
+  .preview-item-controls{margin-left:auto}
+  .sku-master-controls{grid-template-columns:1fr}
+  .sku-assessment-row{grid-template-columns:auto minmax(0,1fr);gap:8px}
+  .sku-assessment-row select{grid-column:2}
+  .sku-progress-summary{align-items:flex-start;flex-direction:column;gap:7px}
   .lightbox-prev,.lightbox-next{display:none}
   .doc-header{flex-direction:column;align-items:center}
   .doc-signature-area{grid-template-columns:1fr}
